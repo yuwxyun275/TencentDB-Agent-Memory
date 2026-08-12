@@ -1,8 +1,8 @@
-# Topic 4 生产化扩展实现与验证报告
+# Coding Agent Team Memory 生产化实现与验证报告
 
 ## 1. 实现范围
 
-本分支 `codex/topic4-production-platform` 从竞赛稳定快照 `topic4-baseline-v1` 创建，用于验证团队资产系统的服务化能力。竞赛分支 `codex/topic4-team-assets` 不受影响。
+本项目从题目四竞赛稳定快照 `topic4-baseline-v1` 演进而来，用于验证团队资产系统的服务化能力。竞赛基线与生产化扩展保持独立历史，公开仓库以 `main` 作为展示和发布分支。
 
 已实现四组生产化扩展：
 
