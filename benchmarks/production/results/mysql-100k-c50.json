@@ -1,0 +1,22 @@
+{
+  "protocol": "team-assets-candidate-provider-load-v1",
+  "generatedAt": "2026-08-12T08:03:28.105Z",
+  "configuration": {
+    "requests": 1000,
+    "concurrency": 50,
+    "candidateLimit": 200
+  },
+  "result": {
+    "succeeded": 1000,
+    "failed": 0,
+    "durationMs": 6986.620083000001,
+    "qps": 143.1307253178432,
+    "latencyMs": {
+      "p50": 325.75412499999993,
+      "p95": 465.9428340000004,
+      "p99": 561.1405,
+      "max": 606.1765
+    },
+    "errors": []
+  }
+}

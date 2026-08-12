@@ -1,0 +1,85 @@
+{
+  "protocol": "team-assets-four-service-trace-smoke-v1",
+  "startedAt": "2026-08-12T10:19:16.522Z",
+  "completedAt": "2026-08-12T10:19:22.593Z",
+  "durationMs": 6070.465208,
+  "passed": true,
+  "traceId": "2360241af418314e0d10e9b4aec7daaf",
+  "request": {
+    "proxyUrl": "http://127.0.0.1:18096",
+    "teamId": "team-trace-e2e",
+    "projectId": "project-trace-e2e",
+    "taskId": "task-trace-e2e"
+  },
+  "context": {
+    "trace_id": "2360241af418314e0d10e9b4aec7daaf",
+    "markdown": "<team_assets>\nOnly the actionable delta beyond the task statement is shown. Check current code once; do not add work solely because an asset was supplied.\n[asset:mem-trace-e2e@1] Action: After authentication state changes, invalidate the session cache before returning the updated session.\nInspect: src/auth/session.ts\nSymbols: updateAuthenticationState\nSteps: Call the existing session-cache invalidation helper after persisting authentication state\nValidate: Run the focused authentication session-cache regression test\nAvoid: Do not clear the cache before the state transaction commits\nConstraint: Do not invalidate unrelated user sessions\n</team_assets>",
+    "selected_assets": [
+      "mem-trace-e2e"
+    ],
+    "estimated_tokens": 165,
+    "cache_status": "hit"
+  },
+  "services": [
+    "tdai-team-assets-core",
+    "tdai-team-assets-proxy",
+    "tdai-team-assets-relay",
+    "tdai-team-assets-worker"
+  ],
+  "operations": [
+    "core.request",
+    "proxy.request",
+    "proxy.team_assets.core",
+    "team_assets.context.build",
+    "team_assets.outbox.publish",
+    "team_assets.worker.process"
+  ],
+  "spanCount": 8,
+  "assertions": [
+    {
+      "name": "proxy bridge returns a selected team asset",
+      "passed": true
+    },
+    {
+      "name": "trace is exported to Jaeger",
+      "passed": true
+    },
+    {
+      "name": "trace contains service tdai-team-assets-proxy",
+      "passed": true
+    },
+    {
+      "name": "trace contains service tdai-team-assets-core",
+      "passed": true
+    },
+    {
+      "name": "trace contains service tdai-team-assets-relay",
+      "passed": true
+    },
+    {
+      "name": "trace contains service tdai-team-assets-worker",
+      "passed": true
+    },
+    {
+      "name": "trace contains operation proxy.request",
+      "passed": true
+    },
+    {
+      "name": "trace contains operation core.request",
+      "passed": true
+    },
+    {
+      "name": "trace contains operation team_assets.outbox.publish",
+      "passed": true
+    },
+    {
+      "name": "trace contains operation team_assets.worker.process",
+      "passed": true
+    },
+    {
+      "name": "every exported span keeps the HTTP trace id",
+      "passed": true
+    }
+  ],
+  "jaegerTraceUrl": "http://127.0.0.1:16686/trace/2360241af418314e0d10e9b4aec7daaf"
+}

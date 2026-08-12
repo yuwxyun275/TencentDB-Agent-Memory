@@ -7,15 +7,21 @@ import { handleAuxiliaryEndpoint } from "./auxiliaryHandler.js";
 import { apiKeyToKeyId, extractBearerToken } from "./opik.js";
 import { createSkillBridgeHandler } from "./skill/skill-bridge.js";
 import { createMemoryBridgeHandler } from "./memory/memory-bridge.js";
+import { createTeamAssetsBridgeHandler } from "./team-assets/team-assets-bridge.js";
 import { createInstanceDestroyHandler } from "./routes/instance-destroy.js";
 import { createRateLimitHandlers } from "./routes/rate-limits.js";
 import { hasCostGuardMarker } from "./routes/whitelist.js";
 import { tryActivateStorage, tryActivateRedis } from "./injection/index.js";
 import { getEffectiveBackend } from "./storage/factory.js";
 import type { ProxyConfig } from "./types.js";
+import { proxyTraceMiddleware } from "./observability.js";
 
 export function createApp(config: ProxyConfig): Hono {
   const app = new Hono();
+
+  // One SERVER span per Proxy request. Downstream Core calls receive the same
+  // W3C trace context from the team-assets client.
+  app.use("*", proxyTraceMiddleware);
 
   // Eagerly activate storage/bindingRepo so bridge-only requests (no main
   // /v1/messages hits yet) can still recover session state via L2 fallthrough
@@ -102,6 +108,11 @@ export function createApp(config: ProxyConfig): Hono {
   // 让 LLM 用 Bash 调 <proxy>/memory-bridge/v3/atomic/search 等，proxy 注入身份。
   const memoryBridgeHandler = createMemoryBridgeHandler(config);
   app.post("/memory-bridge/*", (c) => memoryBridgeHandler(c));
+
+  // Team asset bridge: CodeBuddy can request JIT context without learning the
+  // Core service credential or bypassing the Proxy observability boundary.
+  const teamAssetsBridgeHandler = createTeamAssetsBridgeHandler(config);
+  app.post("/team-assets-bridge/context", (c) => teamAssetsBridgeHandler(c));
 
   // ── Ops endpoint（在 catch-all `POST /*` 之前注册） ───────────────────────
   // /v3/instance/proxy-destroy — shark 销毁实例时清理 proxy 侧 COS 缓存 +

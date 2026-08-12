@@ -22,6 +22,9 @@
 
 ---
 
+> [!NOTE]
+> 当前 `codex/topic4-production-platform` 是参与者基于 TencentDB Agent Memory 上游项目完成的个人实验分支，用于腾讯犀牛鸟开源人才计划相关工程实践，并非腾讯官方发行版。竞赛方案与实验记录见 [Topic 4 项目文档](./docs/topic4/README_CN.md)，生产化架构、部署方式与验证边界见 [生产化实现报告](./docs/production/IMPLEMENTATION_REPORT_CN.md)。
+
 > **最新：** Team Memory Beta 版本正在快速迭代，简单安装就能玩。
 
 <td>

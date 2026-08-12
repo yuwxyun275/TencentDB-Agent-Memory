@@ -1,0 +1,14 @@
+{
+  "protocol": "team-assets-synthetic-capacity-v1",
+  "generatedAt": "2026-08-12T08:03:20.918Z",
+  "syntheticOnly": true,
+  "purpose": "capacity_and_latency_not_relevance",
+  "assets": 100000,
+  "durationMs": 2698.690667,
+  "rowsPerSecond": 37055.00642323154,
+  "tenant": {
+    "teamId": "load-team",
+    "projectId": "load-project",
+    "userId": "load-user"
+  }
+}

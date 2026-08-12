@@ -46,6 +46,12 @@ import { requireEntity, EntityType } from "./entity-ref-validator.js";
 import { TeamAssetContextService } from "../../team-assets/service.js";
 import { QwenAssetRelevanceRanker } from "../../team-assets/qwen-reranker.js";
 import { OpenAICompatibleAssetReranker } from "../../team-assets/llm-reranker.js";
+import {
+  getTeamAssetCandidateProvider,
+  getTeamAssetRetrievalCache,
+  invalidateTeamAssetCache,
+  enqueueTeamAssetLifecycleEvent,
+} from "../../team-assets/production-runtime.js";
 import type { EmbeddingService } from "../../core/store/embedding.js";
 
 export const V3_PREFIX = "/v3/meta";
@@ -248,13 +254,28 @@ const routeTable: Record<string, Handler> = {
   }),
 
   // Asset
-  [`${V3_PREFIX}/asset/create`]: bind(S.assetCreateSchema, (d, c, s) => s.createAssetForCaller(d, c)),
-  [`${V3_PREFIX}/asset/get`]: bind(S.assetGetSchema, async (d, _c, s) => orNotFound(await s.getAssetById(d.asset_id), "asset_not_found", d.asset_id)),
-  [`${V3_PREFIX}/asset/update`]: bind(S.assetUpdateSchema, (d, c, s) => {
-    const { asset_id, ...patch } = d;
-    return s.updateAssetForCaller(asset_id, patch, c);
+  [`${V3_PREFIX}/asset/create`]: bind(S.assetCreateSchema, async (d, c, s, _deps, instanceId) => {
+    const asset = await s.createAssetForCaller(d, c);
+    await invalidateTeamAssetCache(instanceId, asset.team_id);
+    return asset;
   }),
-  [`${V3_PREFIX}/asset/delete`]: bind(S.assetDeleteSchema, (d, c, s) => s.deleteAssetsForCaller(d.asset_ids, c)),
+  [`${V3_PREFIX}/asset/get`]: bind(S.assetGetSchema, async (d, _c, s) => orNotFound(await s.getAssetById(d.asset_id), "asset_not_found", d.asset_id)),
+  [`${V3_PREFIX}/asset/update`]: bind(S.assetUpdateSchema, async (d, c, s, _deps, instanceId) => {
+    const { asset_id, ...patch } = d;
+    const asset = await s.updateAssetForCaller(asset_id, patch, c);
+    if (asset) await invalidateTeamAssetCache(instanceId, asset.team_id);
+    return asset;
+  }),
+  [`${V3_PREFIX}/asset/delete`]: bind(S.assetDeleteSchema, async (d, c, s, _deps, instanceId) => {
+    const teams = new Set<string>();
+    for (const assetId of d.asset_ids) {
+      const asset = await s.getAssetById(assetId);
+      if (asset) teams.add(asset.team_id);
+    }
+    const result = await s.deleteAssetsForCaller(d.asset_ids, c);
+    await Promise.all([...teams].map((teamId) => invalidateTeamAssetCache(instanceId, teamId)));
+    return result;
+  }),
   [`${V3_PREFIX}/asset/list`]: bind(S.assetListSchema, (d, _c, s) => {
     const { team_id, limit, offset, ...filter } = d;
     return s.listAssetsByTeam(team_id, resolvePagination({ limit, offset }), filter);
@@ -291,6 +312,14 @@ const routeTable: Record<string, Handler> = {
         })
         : undefined,
       rerankerCandidateLimit: 20,
+      cache: getTeamAssetRetrievalCache(instanceId),
+      candidateProvider: d.project_id && c.userId
+        ? getTeamAssetCandidateProvider(instanceId, {
+          teamId: d.team_id,
+          projectId: d.project_id,
+          userId: c.userId,
+        })
+        : undefined,
       canUseAsset: async (assetId) => (await s.checkAssetPermission({
         user_id: c.userId,
         asset_id: assetId,
@@ -301,6 +330,7 @@ const routeTable: Record<string, Handler> = {
     return contextService.buildForTask({
       taskId: d.task_id,
       teamId: d.team_id,
+      projectId: d.project_id,
       query: d.query,
       repository: d.repository,
       productId: d.product_id,
@@ -310,12 +340,37 @@ const routeTable: Record<string, Handler> = {
       paths: d.paths,
       tokenBudget: d.token_budget,
       maxAssets: d.max_assets,
-    }, c.userId ?? "context-engine");
+    }, c.userId ?? "context-engine", "minimal", undefined, `${c.userId ?? "anonymous"}:${d.agent_id ?? "no-agent"}`);
   }),
-  [`${V3_PREFIX}/team-assets/event/append`]: bind(S.teamAssetEventAppendSchema, async (d, c, s) => {
+  [`${V3_PREFIX}/team-assets/event/append`]: bind(S.teamAssetEventAppendSchema, async (d, c, s, _deps, instanceId) => {
     const permission = await s.checkAssetPermission({ user_id: c.userId, asset_id: d.asset_id, action: "read" });
     if (!permission.allowed) throw new MetadataError("permission_denied", permission.reason);
-    return s.rawStore.appendAssetEvent(d);
+    const { project_id: projectId, ...eventInput } = d;
+    const event = await s.rawStore.appendAssetEvent(eventInput);
+    const asset = await s.getAssetById(d.asset_id);
+    if (asset && projectId) {
+      try {
+        await enqueueTeamAssetLifecycleEvent(instanceId, {
+          eventId: event.event_id,
+          assetId: event.asset_id,
+          eventType: event.event_type,
+          taskId: event.task_id,
+          actorId: event.actor_id,
+          teamId: asset.team_id,
+          projectId,
+          userId: c.userId ?? event.actor_id,
+          payload: {
+            trace_id: event.trace_id,
+            token_cost: event.token_cost,
+          },
+        });
+      } catch (error) {
+        // The metadata ledger is authoritative. A derived-pipeline outage must
+        // not make an already-recorded lifecycle fact disappear to the caller.
+        console.warn(`[team-assets] lifecycle outbox enqueue failed: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+    return event;
   }),
 
   // AgentFixedAsset

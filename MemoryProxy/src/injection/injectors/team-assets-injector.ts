@@ -2,6 +2,7 @@ import type { CoreSkillConfig } from "../../types.js";
 import { extractUserQueryText } from "../../common/user-query-extractor.js";
 import { getLastUserMessage, getMessageText } from "../context.js";
 import { HOOK_PRIORITY, type AgentContext, type ContextBlock, type InjectionHook } from "../types.js";
+import { injectProxyTraceHeaders, withProxyClientSpan } from "../../observability.js";
 
 interface ContextItem {
   assetId: string;
@@ -12,6 +13,9 @@ interface ContextPackage {
   taskId: string;
   markdown: string;
   selected: ContextItem[];
+  estimatedTokens?: number;
+  recalled?: number;
+  cache?: { status: "disabled" | "hit" | "miss" | "fallback"; key: string };
 }
 
 interface Envelope<T> {
@@ -46,6 +50,7 @@ export class TeamAssetsInjector implements InjectionHook {
     } | undefined;
     const userKey = typeof custom?.userKey === "string" ? custom.userKey : undefined;
     const coding = custom?.codingContext as {
+      projectId?: string;
       repository?: string;
       branch?: string;
       version?: string;
@@ -59,6 +64,7 @@ export class TeamAssetsInjector implements InjectionHook {
     const result = await this.post<ContextPackage>("/v3/meta/team-assets/context", userKey, serviceId, {
       task_id: session.task_id,
       team_id: session.team_id,
+      project_id: coding?.projectId,
       agent_id: session.agent_id,
       query,
       repository: coding?.repository,
@@ -77,6 +83,7 @@ export class TeamAssetsInjector implements InjectionHook {
       {
         asset_id: item.assetId,
         task_id: result.taskId,
+        project_id: coding?.projectId,
         event_type: "injected",
         actor_type: "system",
         actor_id: ctx.metadata.agentSource || "codebuddy-proxy",
@@ -92,6 +99,10 @@ export class TeamAssetsInjector implements InjectionHook {
         source: this.id,
         assetIds: result.selected.map((item) => item.assetId),
         tokenBudget: this.config.tokenBudget ?? 1200,
+        estimatedTokens: result.estimatedTokens ?? 0,
+        recalledAssets: result.recalled ?? 0,
+        selectedAssets: result.selected.length,
+        cacheStatus: result.cache?.status ?? "disabled",
       },
     }];
   }
@@ -100,20 +111,31 @@ export class TeamAssetsInjector implements InjectionHook {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.config.core.timeoutMs);
     try {
-      const response = await fetch(`${this.config.core.endpoint.replace(/\/$/, "")}${path}`, {
-        method: "POST",
-        headers: {
+      return await withProxyClientSpan("proxy.team_assets.core", {
+        "http.request.method": "POST",
+        "url.path": path,
+        "server.address": this.config.core.endpoint,
+      }, async (span) => {
+        const headers: Record<string, string> = {
           "content-type": "application/json",
           authorization: `Bearer ${this.config.core.serviceToken}`,
           "x-tdai-service-id": serviceId,
           "x-tdai-user-key": userKey,
-        },
-        body: JSON.stringify(body),
-        signal: controller.signal,
+        };
+        injectProxyTraceHeaders(headers);
+        const response = await fetch(`${this.config.core.endpoint.replace(/\/$/, "")}${path}`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify(body),
+          signal: controller.signal,
+        });
+        span.setAttribute("http.response.status_code", response.status);
+        const downstreamTraceId = response.headers.get("x-trace-id");
+        if (downstreamTraceId) span.setAttribute("tdai.downstream.trace_id", downstreamTraceId);
+        if (!response.ok) return null;
+        const envelope = await response.json() as Envelope<T>;
+        return envelope.code === 0 && envelope.data ? envelope.data : null;
       });
-      if (!response.ok) return null;
-      const envelope = await response.json() as Envelope<T>;
-      return envelope.code === 0 && envelope.data ? envelope.data : null;
     } catch {
       return null;
     } finally {

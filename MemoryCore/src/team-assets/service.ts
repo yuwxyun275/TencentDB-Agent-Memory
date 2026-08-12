@@ -1,4 +1,5 @@
 import type { IMetadataStore } from "../metadata/store/interface.js";
+import { withSpan } from "../core/report/trace-middleware.js";
 import {
   buildContextPackage,
   minimalGateReasons,
@@ -85,8 +86,22 @@ export class TeamAssetContextService {
     actorId = "context-engine",
     strategy: AssetContextStrategy = "minimal",
     traceId?: string,
+    cacheScope = actorId,
   ): Promise<AssetContextPackage> {
-    const candidates = await this.retriever.retrieve(task);
+    return withSpan("team_assets.context.build", {
+      "team_asset.team_id": task.teamId,
+      "team_asset.task_id": task.taskId,
+      "team_asset.repository": task.repository ?? "",
+      "team_asset.strategy": strategy,
+      "team_asset.token_budget": task.tokenBudget,
+      "team_asset.max_assets": task.maxAssets ?? 0,
+      "team_asset.context_phase": task.contextPhase ?? "task",
+    }, async (span) => {
+    const retrieval = await this.retriever.retrieveResult(task, cacheScope);
+    const candidates = retrieval.candidates;
+    const eventTraceId = traceId || span.spanContext?.().traceId || undefined;
+    span.setAttribute("team_asset.cache.status", retrieval.cache.status);
+    span.setAttribute("team_asset.recalled", candidates.length);
     if (this.candidateGate) {
       for (const candidate of candidates) {
         candidate.blockedReasons.push(...this.candidateGate(candidate, task));
@@ -205,7 +220,7 @@ export class TeamAssetContextService {
         task_id: task.taskId,
         event_type: "recalled",
         actor_id: actorId,
-        trace_id: traceId,
+        trace_id: eventTraceId,
         relevance_score: candidate.features.relevance,
         selection_score: candidate.selectionScore,
         token_cost: candidate.features.tokenCost,
@@ -236,6 +251,7 @@ export class TeamAssetContextService {
     contextPackage.relevanceRankerError = relevanceRankerError;
     contextPackage.rerankUsage = rerankUsage;
     contextPackage.rerankError = rerankError;
+    contextPackage.cache = retrieval.cache;
     contextPackage.selectionFunnel = {
       recalled: candidates.length,
       hardGateEligible,
@@ -254,12 +270,16 @@ export class TeamAssetContextService {
         task_id: task.taskId,
         event_type: "selected",
         actor_id: actorId,
-        trace_id: traceId,
+        trace_id: eventTraceId,
         selection_score: item.selectionScore,
         token_cost: item.estimatedTokens,
       });
     }
+    span.setAttribute("team_asset.selected", contextPackage.selected.length);
+    span.setAttribute("team_asset.estimated_tokens", contextPackage.estimatedTokens);
+    span.setAttribute("team_asset.policy_tier", contextPackage.policyDecision?.tier ?? "none");
     return contextPackage;
+    });
   }
 
   async markInjected(contextPackage: AssetContextPackage, actorId = "codebuddy-proxy", traceId?: string): Promise<void> {

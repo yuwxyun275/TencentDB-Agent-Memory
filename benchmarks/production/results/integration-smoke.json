@@ -1,0 +1,118 @@
+{
+  "protocol": "team-assets-production-integration-smoke-v1",
+  "generatedAt": "2026-08-12T08:17:08.008Z",
+  "passed": true,
+  "durationMs": 675.975458,
+  "tenant": {
+    "teamId": "smoke-team-2a7d8bf5",
+    "projectId": "smoke-project-2a7d8bf5",
+    "userId": "smoke-user-2a7d8bf5"
+  },
+  "assetId": "smoke-asset-2a7d8bf5",
+  "cacheStats": {
+    "hits": 1,
+    "misses": 2,
+    "writes": 2,
+    "fallbacks": 0,
+    "invalidations": 2
+  },
+  "relayResult": {
+    "claimed": 1,
+    "published": 1,
+    "directFallbacks": 0,
+    "failed": 0,
+    "dead": 0
+  },
+  "workerResult": {
+    "received": 1,
+    "processed": 1,
+    "duplicates": 0,
+    "failed": 0,
+    "dead": 0
+  },
+  "duplicateResult": {
+    "received": 1,
+    "processed": 0,
+    "duplicates": 1,
+    "failed": 0,
+    "dead": 0
+  },
+  "assertions": [
+    {
+      "name": "authorized tenant can retrieve its projection",
+      "passed": true,
+      "detail": [
+        "smoke-asset-2a7d8bf5"
+      ]
+    },
+    {
+      "name": "user without project membership cannot retrieve assets",
+      "passed": true
+    },
+    {
+      "name": "cross-project task is rejected before SQL retrieval",
+      "passed": true
+    },
+    {
+      "name": "Redis read-through cache changes miss to hit",
+      "passed": true,
+      "detail": {
+        "first": "miss",
+        "second": "hit"
+      }
+    },
+    {
+      "name": "cache hit avoids a second retrieval",
+      "passed": true,
+      "detail": {
+        "loads": 1
+      }
+    },
+    {
+      "name": "team generation invalidates derived cache",
+      "passed": true,
+      "detail": {
+        "status": "miss",
+        "loads": 2
+      }
+    },
+    {
+      "name": "transactional outbox event is published",
+      "passed": true,
+      "detail": {
+        "claimed": 1,
+        "published": 1,
+        "directFallbacks": 0,
+        "failed": 0,
+        "dead": 0
+      }
+    },
+    {
+      "name": "Redis Streams worker consumes the outbox event",
+      "passed": true,
+      "detail": {
+        "workerResult": {
+          "received": 1,
+          "processed": 1,
+          "duplicates": 0,
+          "failed": 0,
+          "dead": 0
+        },
+        "handled": [
+          "b67f1ff9-79b5-43e9-a4a3-5856380038ab"
+        ]
+      }
+    },
+    {
+      "name": "processed-event ledger suppresses duplicate side effects",
+      "passed": true,
+      "detail": {
+        "received": 1,
+        "processed": 0,
+        "duplicates": 1,
+        "failed": 0,
+        "dead": 0
+      }
+    }
+  ]
+}

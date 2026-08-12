@@ -1,0 +1,205 @@
+name: tdai-team-assets-platform
+
+services:
+  mysql:
+    image: ${MYSQL_IMAGE:-mysql:8.4}
+    command: ["--innodb-buffer-pool-size=512M"]
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-tdai_assets}
+      MYSQL_USER: ${MYSQL_USER:-tdai}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-tdai-local-change-me}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root-local-change-me}
+    ports: ["${MYSQL_PORT:-13306}:3306"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./mysql/001_team_asset_platform.sql:/docker-entrypoint-initdb.d/001_team_asset_platform.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    deploy:
+      resources:
+        limits: { memory: 1G }
+
+  redis-cache:
+    image: ${REDIS_IMAGE:-redis:7.4-alpine}
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    ports: ["${REDIS_CACHE_PORT:-16379}:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits: { memory: 320M }
+
+  redis-streams:
+    image: ${REDIS_IMAGE:-redis:7.4-alpine}
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory", "512mb", "--maxmemory-policy", "noeviction"]
+    ports: ["${REDIS_STREAMS_PORT:-16380}:6379"]
+    volumes: ["redis-streams-data:/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits: { memory: 640M }
+
+  jaeger:
+    image: ${JAEGER_IMAGE:-jaegertracing/all-in-one:1.62.0}
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports: ["${JAEGER_UI_PORT:-16686}:16686"]
+    deploy:
+      resources:
+        limits: { memory: 512M }
+
+  otel-collector:
+    image: ${OTEL_COLLECTOR_IMAGE:-otel/opentelemetry-collector-contrib:0.123.0}
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./observability/otel-collector.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "${OTEL_GRPC_PORT:-14317}:4317"
+      - "${OTEL_HTTP_PORT:-14318}:4318"
+      - "${OTEL_HEALTH_PORT:-13133}:13133"
+      - "${OTEL_PROMETHEUS_PORT:-18889}:8889"
+    depends_on: [jaeger]
+    deploy:
+      resources:
+        limits: { memory: 384M }
+
+  prometheus:
+    image: ${PROMETHEUS_IMAGE:-prom/prometheus:v3.2.1}
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=7d"]
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports: ["${PROMETHEUS_PORT:-19090}:9090"]
+    depends_on: [otel-collector]
+    deploy:
+      resources:
+        limits: { memory: 512M }
+
+  core:
+    build:
+      context: ../../MemoryCore
+    image: tdai-team-assets-core:local
+    environment:
+      TDAI_GATEWAY_CONFIG: /data/config/tdai-gateway.yaml
+      TDAI_INSTANCE_ID: default
+      TDAI_METADATA_SQLITE_BASE_DIR: /data/tdai-memory/metadata
+      TDAI_OTEL_ENABLED: "true"
+      OTEL_SERVICE_NAME: tdai-team-assets-core
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      TEAM_ASSET_CACHE_ENABLED: "true"
+      TEAM_ASSET_CACHE_REDIS_URL: redis://redis-cache:6379
+      TEAM_ASSET_MYSQL_PROJECTION_ENABLED: "true"
+      TEAM_ASSET_MYSQL_URL: mysql://tdai:tdai-local-change-me@mysql:3306/tdai_assets
+    ports: ["${TEAM_ASSET_CORE_PORT:-18420}:8420"]
+    volumes:
+      - team-assets-core-data:/data/tdai-memory
+      - ./services/core.yaml:/data/config/tdai-gateway.yaml:ro
+    depends_on:
+      mysql: { condition: service_healthy }
+      redis-cache: { condition: service_healthy }
+      otel-collector: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8420/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    deploy:
+      resources:
+        limits: { memory: 1536M }
+
+  proxy:
+    build:
+      context: ../../MemoryProxy
+    image: tdai-team-assets-proxy:local
+    environment:
+      TDAI_OTEL_ENABLED: "true"
+      OTEL_SERVICE_NAME: tdai-team-assets-proxy
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+    ports: ["${TEAM_ASSET_PROXY_PORT:-18096}:8096"]
+    volumes:
+      - ./services/proxy.yaml:/data/config.yaml:ro
+    depends_on:
+      core: { condition: service_healthy }
+      otel-collector: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8096/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    deploy:
+      resources:
+        limits: { memory: 1024M }
+
+  relay:
+    image: tdai-team-assets-core:local
+    command: ["node", "--import", "tsx", "scripts/team-assets/production-relay.ts"]
+    environment:
+      TDAI_OTEL_ENABLED: "true"
+      OTEL_SERVICE_NAME: tdai-team-assets-relay
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_LOG_EXPORT_INTERVAL: "1"
+      TEAM_ASSET_MYSQL_URL: mysql://tdai:tdai-local-change-me@mysql:3306/tdai_assets
+      TEAM_ASSET_STREAM_REDIS_URL: redis://redis-streams:6379
+      TEAM_ASSET_CACHE_REDIS_URL: redis://redis-cache:6379
+      HEALTH_PORT: "9081"
+    ports: ["${TEAM_ASSET_RELAY_HEALTH_PORT:-19081}:9081"]
+    depends_on:
+      mysql: { condition: service_healthy }
+      redis-streams: { condition: service_healthy }
+      redis-cache: { condition: service_healthy }
+      otel-collector: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9081/"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits: { memory: 512M }
+
+  worker:
+    image: tdai-team-assets-core:local
+    command: ["node", "--import", "tsx", "scripts/team-assets/production-worker.ts"]
+    environment:
+      TDAI_OTEL_ENABLED: "true"
+      OTEL_SERVICE_NAME: tdai-team-assets-worker
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+      OTEL_LOG_EXPORT_INTERVAL: "1"
+      TEAM_ASSET_MYSQL_URL: mysql://tdai:tdai-local-change-me@mysql:3306/tdai_assets
+      TEAM_ASSET_STREAM_REDIS_URL: redis://redis-streams:6379
+      TEAM_ASSET_CACHE_REDIS_URL: redis://redis-cache:6379
+      HEALTH_PORT: "9082"
+    ports: ["${TEAM_ASSET_WORKER_HEALTH_PORT:-19082}:9082"]
+    depends_on:
+      mysql: { condition: service_healthy }
+      redis-streams: { condition: service_healthy }
+      redis-cache: { condition: service_healthy }
+      otel-collector: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:9082/"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    deploy:
+      resources:
+        limits: { memory: 768M }
+
+volumes:
+  mysql-data:
+  redis-streams-data:
+  prometheus-data:
+  team-assets-core-data:

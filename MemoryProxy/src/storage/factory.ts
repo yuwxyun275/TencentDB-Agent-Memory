@@ -99,7 +99,10 @@ export async function initProxyStorage(config: StorageConfig): Promise<ProxyStor
   if (_instance) return _instance;
   if (config.backend === "cos") {
     try {
-      const mod = await import("@context-proxy/cost-guard");
+      // Keep the private extension optional in open-source worktrees where the
+      // gitlink is intentionally absent. A variable prevents static resolution.
+      const moduleName = "@context-proxy/cost-guard";
+      const mod = await import(moduleName);
       if (typeof mod.openKernelStsCosBackend === "function") {
         _kernelStsFactory = mod.openKernelStsCosBackend as (opts: KernelStsCosOptions) => CosLikeBackend;
       } else {

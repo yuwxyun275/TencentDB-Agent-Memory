@@ -138,6 +138,13 @@ injection:
 
 redis:
   enabled: false
+
+langfuse:
+  enabled: ${LANGFUSE_ENABLED:-false}
+  host: "${LANGFUSE_HOST:-}"
+  publicKey: "${LANGFUSE_PUBLIC_KEY:-}"
+  secretKey: "${LANGFUSE_SECRET_KEY:-}"
+  debug: ${LANGFUSE_DEBUG:-false}
 YAML
 
 info "启动 proxy (image=$PROXY_IMAGE, port=$PROXY_PORT)"

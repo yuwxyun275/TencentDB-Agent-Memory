@@ -17,6 +17,7 @@ import {
   renderMechanismQueryInput,
 } from "./mechanism-similarity.js";
 import { reciprocalRankFusion, type RankedItem } from "./rrf.js";
+import type { AssetCacheResult, AssetRetrievalCache } from "./retrieval-cache.js";
 import {
   calculateSelectionScore,
   evidenceTrust,
@@ -64,6 +65,22 @@ export interface TeamAssetRetrieverOptions {
   canUseAsset?: (assetId: string) => boolean | Promise<boolean>;
   /** Optional time/branch provenance gate. One usable source is sufficient. */
   canUseAssetSource?: (source: AssetSourceEntity, task: CodingTaskContext) => boolean | Promise<boolean>;
+  /** Optional read-through cache. The scope must include the authenticated caller. */
+  cache?: AssetRetrievalCache;
+  /**
+   * Optional production prefilter. It returns a tenant-scoped asset id set so
+   * large teams do not require a full metadata scan before hybrid ranking.
+   */
+  candidateProvider?: AssetCandidateProvider;
+}
+
+export interface AssetCandidateProvider {
+  findCandidateAssetIds(task: CodingTaskContext, limit: number): Promise<string[]>;
+}
+
+export interface TeamAssetRetrievalResult {
+  candidates: AssetSelectionCandidate[];
+  cache: Pick<AssetCacheResult, "status" | "key">;
 }
 
 interface RetrievalRecord {
@@ -211,6 +228,18 @@ export class TeamAssetRetriever {
     return assets;
   }
 
+  private async listCandidateAssets(task: CodingTaskContext): Promise<AssetEntity[]> {
+    if (!this.options.candidateProvider) return this.listAllAssets(task.teamId);
+    const ids = await this.options.candidateProvider.findCandidateAssetIds(
+      task,
+      Math.max(50, (this.options.poolSize ?? 50) * 4),
+    );
+    const assets = await Promise.all(ids.map((assetId) => this.store.getAssetById(assetId)));
+    // The provider is only a performance hint. This team check keeps the
+    // metadata store as the final authority if an index row is stale.
+    return assets.filter((asset): asset is AssetEntity => Boolean(asset && asset.team_id === task.teamId));
+  }
+
   private async embedDocuments(texts: string[], embedder: EmbeddingService): Promise<Float32Array[]> {
     const update = this.embeddingCacheWrite.then(async () => {
       const missing = [...new Set(texts.filter((text) => !this.documentEmbeddingCache.has(text)))];
@@ -225,7 +254,29 @@ export class TeamAssetRetriever {
     return texts.map((text) => this.documentEmbeddingCache.get(text) as Float32Array);
   }
 
-  async retrieve(task: CodingTaskContext): Promise<AssetSelectionCandidate[]> {
+  async retrieve(task: CodingTaskContext, cacheScope = "anonymous"): Promise<AssetSelectionCandidate[]> {
+    return (await this.retrieveResult(task, cacheScope)).candidates;
+  }
+
+  async retrieveResult(task: CodingTaskContext, cacheScope = "anonymous"): Promise<TeamAssetRetrievalResult> {
+    if (!this.options.cache) {
+      return {
+        candidates: await this.retrieveUncached(task),
+        cache: { status: "disabled", key: "" },
+      };
+    }
+    const result = await this.options.cache.getOrLoad(
+      task,
+      cacheScope,
+      () => this.retrieveUncached(task),
+    );
+    return {
+      candidates: result.candidates,
+      cache: { status: result.status, key: result.key },
+    };
+  }
+
+  private async retrieveUncached(task: CodingTaskContext): Promise<AssetSelectionCandidate[]> {
     const extractedSignals = extractTaskSignals(task.query);
     const suppliedSignals = extractTaskSignals([...(task.symbols ?? []), ...(task.errors ?? [])].join(" "));
     const repositoryTerms = new Set((task.repository ?? "").toLowerCase().split(/[\/_.-]+/).filter(Boolean));
@@ -246,7 +297,7 @@ export class TeamAssetRetriever {
       signals.errors.join(" "),
       signals.symptomTerms.join(" "),
     ].filter(Boolean).join("\n");
-    const assets = await this.listAllAssets(task.teamId);
+    const assets = await this.listCandidateAssets(task);
     const records: RetrievalRecord[] = [];
 
     for (const asset of assets) {

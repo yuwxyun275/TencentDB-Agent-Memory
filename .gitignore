@@ -56,6 +56,9 @@ sdk/python/*.egg-info/
 # Vitest cache
 .vite/
 
+# Local IDE metadata
+.idea/
+
 # Environment (already covered above, explicit for clarity)
 .env.*
 !.env.example

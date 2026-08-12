@@ -22,6 +22,7 @@ import { TeamAssetContextService } from "../../src/team-assets/service.js";
 import { LinearAssetRanker, parseLinearRankerModel } from "../../src/team-assets/learning-to-rank.js";
 import { OpenAICompatibleAssetReranker } from "../../src/team-assets/llm-reranker.js";
 import { QwenAssetRelevanceRanker } from "../../src/team-assets/qwen-reranker.js";
+import { MySqlTeamAssetRepository } from "../../src/team-assets/production/mysql-repository.js";
 import type { AssetContextStrategy } from "../../src/team-assets/types.js";
 import { parseTrajectoryText } from "../../src/team-assets/trajectory.js";
 import { createCliEmbedding } from "./embedding.js";
@@ -154,7 +155,7 @@ function usage(): void {
   process.stdout.write(`Team Assets CLI\n\n`);
   process.stdout.write(`All commands require --db <isolated.sqlite>.\n\n`);
   process.stdout.write(`  bootstrap     --db DB [--user-id USER] [--team-id TEAM]\n`);
-  process.stdout.write(`  ingest        --db DB --input FILE_OR_DIR --team-id TEAM --owner-user-id USER [--limit N --concurrency N]\n`);
+  process.stdout.write(`  ingest        --db DB --input FILE_OR_DIR --team-id TEAM --owner-user-id USER [--project-id PROJECT --limit N --concurrency N]\n`);
   process.stdout.write(`  generalize    --db DB --team-id TEAM --owner-user-id USER [--min-sources 3 --min-repositories 2 --dry-run true]\n`);
   process.stdout.write(`  mechanism-neighbors --db DB --team-id TEAM --pairs-file LABELS.jsonl [--top-k 10 --pairs-limit 100 --report-file REPORT.json]\n`);
   process.stdout.write(`  mechanism-judge --db DB --team-id TEAM --output JUDGED.jsonl [--score-bands 0.70:0.75,0.75:0.80,0.80:0.85,0.85:1.01 --samples-per-band 25 --top-k 10 --batch-size 8 --concurrency 1 --resume true --report-file REPORT.json]\n`);
@@ -222,7 +223,18 @@ async function ingest(store: SqliteMetadataStore, args: Args): Promise<void> {
       extractionUsage.calls += 1;
     },
   });
-  const compiler = new TeamAssetCompiler(store, extractor);
+  const projectId = typeof args["project-id"] === "string" ? args["project-id"] : undefined;
+  const projectionRepository = process.env.TEAM_ASSET_MYSQL_PROJECTION_ENABLED === "true" && projectId
+    ? new MySqlTeamAssetRepository({ url: process.env.TEAM_ASSET_MYSQL_URL })
+    : undefined;
+  if (projectionRepository && projectId) {
+    await projectionRepository.provisionProject({
+      teamId: stringArg(args, "team-id"),
+      projectId,
+      userId: stringArg(args, "owner-user-id"),
+    }, stringArg(args, "project-name", projectId), typeof args.repository === "string" ? args.repository : undefined);
+  }
+  const compiler = new TeamAssetCompiler(store, extractor, projectionRepository);
   let trajectories: Array<{ file: string; trajectory: ReturnType<typeof parseTrajectoryText>[number] }> = [];
   for (const file of files) {
     for (const trajectory of parseTrajectoryText(readFileSync(file, "utf8"))) {
@@ -264,6 +276,7 @@ async function ingest(store: SqliteMetadataStore, args: Args): Promise<void> {
       const result = await compiler.compile(trajectory, {
         teamId: stringArg(args, "team-id"),
         ownerUserId: stringArg(args, "owner-user-id"),
+        projectId,
         repositoryRoot: typeof args["repository-root"] === "string" ? args["repository-root"] : undefined,
         createdBy: "team-assets-cli",
       });
@@ -279,6 +292,7 @@ async function ingest(store: SqliteMetadataStore, args: Args): Promise<void> {
   });
   checkpoint();
   const finalReport = report();
+  await projectionRepository?.close();
   json(finalReport);
   if (finalReport.failures > 0) process.exitCode = 1;
 }

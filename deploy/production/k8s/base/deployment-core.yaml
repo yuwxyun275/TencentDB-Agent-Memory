@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: team-assets-core
+  namespace: tdai-memory
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: team-assets-core }
+  template:
+    metadata:
+      labels: { app: team-assets-core }
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: memory-core
+          image: tdai-team-assets-platform:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - { name: http, containerPort: 8420 }
+          envFrom:
+            - configMapRef: { name: team-assets-platform }
+            - secretRef: { name: team-assets-platform-secrets }
+          env:
+            - { name: TDAI_GATEWAY_CONFIG, value: /data/config/tdai-gateway.yaml }
+            - { name: OTEL_SERVICE_NAME, value: tdai-team-assets-core }
+          volumeMounts:
+            - { name: config, mountPath: /data/config/tdai-gateway.yaml, subPath: tdai-gateway.yaml, readOnly: true }
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "2", memory: 2Gi }
+          lifecycle:
+            preStop:
+              exec: { command: ["sh", "-c", "sleep 5"] }
+      volumes:
+        - name: config
+          configMap: { name: team-assets-platform }

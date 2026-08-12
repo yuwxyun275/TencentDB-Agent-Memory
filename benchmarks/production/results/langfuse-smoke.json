@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "topic4-production-langfuse-smoke-v1",
+  "status": "passed",
+  "langfuse": {
+    "version": "4.9.0",
+    "health": "OK",
+    "host": "http://127.0.0.1:3000"
+  },
+  "memoryCore": {
+    "transport": "otlp-http",
+    "traceId": "efcfe22fd126ddeb03e96e7af6eafa48",
+    "observationId": "337747e3cb2c53a6",
+    "verified": true
+  },
+  "memoryProxy": {
+    "transport": "langfuse-js-sdk",
+    "traceId": "f2e710f2de059267d388f653c8fddb82",
+    "observationId": "670a2a1962d6341f",
+    "verified": true
+  },
+  "modelCalls": 0
+}

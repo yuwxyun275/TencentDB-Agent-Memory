@@ -27,6 +27,7 @@ import { TraceFlags } from "@opentelemetry/api";
 import { startObservation, LangfuseOtelSpanAttributes } from "@langfuse/tracing";
 import type { ProxyConfig } from "./types.js";
 import { log } from "./report/log.js";
+import { setProxyTracingEnabled } from "./observability.js";
 
 // ============================
 // 生命周期
@@ -47,34 +48,66 @@ export async function initLangfuse(config: ProxyConfig): Promise<boolean> {
   _initCalled = true;
 
   const lf = config.langfuse;
-  if (!lf.enabled || !lf.host || !lf.publicKey || !lf.secretKey) {
-    log.info("langfuse.disabled", { reason: "config not complete" });
+  const langfuseConfigured = Boolean(lf.enabled && lf.host && lf.publicKey && lf.secretKey);
+  const otelEndpoint = process.env.OTEL_EXPORTER_OTLP_ENDPOINT?.replace(/\/$/, "") ?? "";
+  const otelConfigured = process.env.TDAI_OTEL_ENABLED === "true" && Boolean(otelEndpoint);
+  if (!langfuseConfigured && !otelConfigured) {
+    log.info("observability.disabled", { reason: "Langfuse and OTLP are not configured" });
     return false;
   }
 
   try {
-    const [{ NodeSDK }, { LangfuseSpanProcessor }] = await Promise.all([
+    const [
+      { NodeSDK },
+      { resourceFromAttributes },
+      { ATTR_SERVICE_NAME },
+      { BatchSpanProcessor },
+    ] = await Promise.all([
       import("@opentelemetry/sdk-node"),
-      import("@langfuse/otel"),
+      import("@opentelemetry/resources"),
+      import("@opentelemetry/semantic-conventions"),
+      import("@opentelemetry/sdk-trace-base"),
     ]);
 
-    const baseUrl = lf.host.replace(/\/$/, "");
-    const processor = new LangfuseSpanProcessor({
-      publicKey: lf.publicKey,
-      secretKey: lf.secretKey,
-      baseUrl,
-    });
+    const spanProcessors: InstanceType<typeof BatchSpanProcessor>[] = [];
+    let baseUrl = "";
+    if (langfuseConfigured) {
+      const { LangfuseSpanProcessor } = await import("@langfuse/otel");
+      baseUrl = lf.host.replace(/\/$/, "");
+      spanProcessors.push(new LangfuseSpanProcessor({
+        publicKey: lf.publicKey,
+        secretKey: lf.secretKey,
+        baseUrl,
+      }) as unknown as InstanceType<typeof BatchSpanProcessor>);
+    }
+    if (otelConfigured) {
+      const { OTLPTraceExporter } = await import("@opentelemetry/exporter-trace-otlp-http");
+      const tracesUrl = otelEndpoint.endsWith("/v1/traces")
+        ? otelEndpoint
+        : `${otelEndpoint}/v1/traces`;
+      spanProcessors.push(new BatchSpanProcessor(new OTLPTraceExporter({ url: tracesUrl })));
+    }
 
-    const sdk = new NodeSDK({ spanProcessors: [processor] });
+    const sdk = new NodeSDK({
+      resource: resourceFromAttributes({
+        [ATTR_SERVICE_NAME]: process.env.OTEL_SERVICE_NAME ?? "tdai-team-assets-proxy",
+      }),
+      spanProcessors,
+    });
     sdk.start();
     _sdk = sdk;
-    _enabled = true;
+    _enabled = langfuseConfigured;
+    setProxyTracingEnabled(true);
 
-    log.info("langfuse.initialized", { baseUrl });
+    log.info("observability.initialized", {
+      langfuse: langfuseConfigured ? baseUrl : "disabled",
+      otlp: otelConfigured ? otelEndpoint : "disabled",
+    });
     return true;
   } catch (err: unknown) {
     log.warn("langfuse.init_failed", { error: String(err) });
     _enabled = false;
+    setProxyTracingEnabled(false);
     return false;
   }
 }
@@ -92,6 +125,7 @@ export async function shutdownLangfuse(): Promise<void> {
     _sdk = null;
   }
   _enabled = false;
+  setProxyTracingEnabled(false);
   _initCalled = false;
 }
 

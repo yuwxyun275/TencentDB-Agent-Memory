@@ -16,7 +16,9 @@
  * 公开 API 签名保持不变，调用方无需修改。
  */
 
+import { context, propagation, ROOT_CONTEXT, trace } from "@opentelemetry/api";
 import { getObservabilityBackend } from "./factory.js";
+import { isOTelSDKInitialized } from "./otel-sdk-init.js";
 
 /**
  * 序列化当前 Trace Context 到一个 plain object。
@@ -25,6 +27,11 @@ import { getObservabilityBackend } from "./factory.js";
  * 如果当前没有有效的 Span Context，返回空对象。
  */
 export function serializeTraceContext(): Record<string, string | number> {
+  if (isOTelSDKInitialized()) {
+    const carrier: Record<string, string> = {};
+    propagation.inject(context.active(), carrier);
+    return carrier;
+  }
   try {
     return getObservabilityBackend().tracePropagation.serializeTraceContext();
   } catch {
@@ -42,9 +49,34 @@ export function deserializeTraceContext(
   data?: Record<string, unknown>,
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): { parentContext: any; parentSpanContext: any | null } {
+  if (isOTelSDKInitialized()) {
+    const parentContext = propagation.extract(ROOT_CONTEXT, data ?? {}, {
+      get(carrier, key) {
+        const value = carrier[key];
+        return typeof value === "string" ? value : undefined;
+      },
+      keys(carrier) {
+        return Object.keys(carrier);
+      },
+    });
+    return {
+      parentContext,
+      parentSpanContext: trace.getSpanContext(parentContext) ?? null,
+    };
+  }
   try {
     return getObservabilityBackend().tracePropagation.deserializeTraceContext(data);
   } catch {
     return { parentContext: {}, parentSpanContext: null };
   }
+}
+
+/** Execute work under a W3C context restored from an Outbox/Stream payload. */
+export async function runWithTraceContext<T>(
+  data: Record<string, unknown> | undefined,
+  fn: () => Promise<T>,
+): Promise<T> {
+  if (!isOTelSDKInitialized()) return fn();
+  const restored = deserializeTraceContext(data);
+  return context.with(restored.parentContext, fn);
 }

@@ -101,22 +101,16 @@ export async function initOTelSDK(options: OTelSDKInitOptions = {}): Promise<boo
       { NodeSDK },
       resourcesModule,
       { ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION, ATTR_SERVICE_INSTANCE_ID },
-      { OTLPTraceExporter: GrpcTraceExporter },
       { OTLPTraceExporter: HttpTraceExporter },
-      { OTLPLogExporter: GrpcLogExporter },
       { OTLPLogExporter: HttpLogExporter },
       { LoggerProvider, BatchLogRecordProcessor },
-      { AsyncLocalStorageContextManager },
     ] = await Promise.all([
       import("@opentelemetry/sdk-node"),
       import("@opentelemetry/resources"),
       import("@opentelemetry/semantic-conventions"),
-      import("@opentelemetry/exporter-trace-otlp-grpc"),
       import("@opentelemetry/exporter-trace-otlp-http"),
-      import("@opentelemetry/exporter-logs-otlp-grpc"),
       import("@opentelemetry/exporter-logs-otlp-http"),
       import("@opentelemetry/sdk-logs"),
-      import("@opentelemetry/context-async-hooks"),
     ]);
 
     // 兼容新旧版本 @opentelemetry/resources
@@ -170,9 +164,12 @@ export async function initOTelSDK(options: OTelSDKInitOptions = {}): Promise<boo
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let traceExporter: any = null;
     if (hasMainOtel) {
-      traceExporter = protocol === "grpc"
-        ? new GrpcTraceExporter({ url: endpoint, headers })
-        : new HttpTraceExporter({ url: `${endpoint}/v1/traces`, headers });
+      if (protocol === "grpc") {
+        const { OTLPTraceExporter } = await import("@opentelemetry/exporter-trace-otlp-grpc");
+        traceExporter = new OTLPTraceExporter({ url: endpoint, headers });
+      } else {
+        traceExporter = new HttpTraceExporter({ url: `${endpoint}/v1/traces`, headers });
+      }
     }
 
     // 注意：Metric 不走 OTLP，通过 Kafka 上报。
@@ -181,9 +178,12 @@ export async function initOTelSDK(options: OTelSDKInitOptions = {}): Promise<boo
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let logExporter: any = null;
     if (hasMainOtel) {
-      logExporter = protocol === "grpc"
-        ? new GrpcLogExporter({ url: endpoint, headers })
-        : new HttpLogExporter({ url: `${endpoint}/v1/logs`, headers });
+      if (protocol === "grpc") {
+        const { OTLPLogExporter } = await import("@opentelemetry/exporter-logs-otlp-grpc");
+        logExporter = new OTLPLogExporter({ url: endpoint, headers });
+      } else {
+        logExporter = new HttpLogExporter({ url: `${endpoint}/v1/logs`, headers });
+      }
     }
 
     // 收集所有 Log Processors（新版 LoggerProvider 需要在构造时传入）
@@ -225,7 +225,7 @@ export async function initOTelSDK(options: OTelSDKInitOptions = {}): Promise<boo
         // 添加 ClickHouse Log Processor
         const chLogExporter = new ClickHouseLogExporter(chExporter);
         logProcessors.push(
-          new BatchLogRecordProcessor(chLogExporter as unknown as InstanceType<typeof GrpcLogExporter>, {
+          new BatchLogRecordProcessor(chLogExporter as any, {
             maxExportBatchSize: 512,
             scheduledDelayMillis: options.logExportIntervalMs ?? 5_000,
           }),
@@ -265,7 +265,7 @@ export async function initOTelSDK(options: OTelSDKInitOptions = {}): Promise<boo
     if (clickhouseEnabled && (globalThis as Record<string, unknown>).__chSpanExporter) {
       spanProcessors.push(
         new SimpleSpanProcessor(
-          (globalThis as Record<string, unknown>).__chSpanExporter as InstanceType<typeof GrpcTraceExporter>
+          (globalThis as Record<string, unknown>).__chSpanExporter as any
         )
       );
       delete (globalThis as Record<string, unknown>).__chSpanExporter;
@@ -310,6 +310,7 @@ export async function initOTelSDK(options: OTelSDKInitOptions = {}): Promise<boo
             Authorization: `Basic ${Buffer.from(
               `${langfusePublicKey}:${langfuseSecretKey}`
             ).toString("base64")}`,
+            "x-langfuse-ingestion-version": "4",
           },
         });
 
@@ -331,7 +332,6 @@ export async function initOTelSDK(options: OTelSDKInitOptions = {}): Promise<boo
     const sdk = new NodeSDK({
       resource,
       spanProcessors,
-      contextManager: new AsyncLocalStorageContextManager(),
     });
 
     sdk.start();

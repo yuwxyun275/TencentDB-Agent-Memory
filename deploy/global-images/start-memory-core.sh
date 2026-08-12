@@ -119,6 +119,19 @@ skill:
       retryBackoffsMs: [5000, 15000]
   resources:
     maxResourceSizeBytes: 5000000
+
+observability:
+  otel:
+    enabled: false
+  clickhouse:
+    enabled: false
+  kafka:
+    enabled: false
+  langfuse:
+    enabled: ${LANGFUSE_ENABLED:-false}
+    host: "${LANGFUSE_HOST:-}"
+    publicKey: "${LANGFUSE_PUBLIC_KEY:-}"
+    secretKey: "${LANGFUSE_SECRET_KEY:-}"
 YAML
 
 info "启动 memory-core (image=$MEMORY_CORE_IMAGE, port=$MEMORY_CORE_PORT)"

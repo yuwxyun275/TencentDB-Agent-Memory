@@ -490,6 +490,43 @@ describe("team asset compiler and context selection", () => {
     });
   });
 
+  it("projects newly compiled assets when a production project is configured", async () => {
+    const projected: Array<{ assetId: string; projectId: string; searchText: string }> = [];
+    const compiler = new TeamAssetCompiler(store, {
+      async extract() {
+        return [{
+          kind: "failure_pattern",
+          title: "Cache timeout",
+          claim: "Reset stale cache state before retrying.",
+          applicability: { repositories: ["org/repo"] },
+          sourceEventIds: ["step-1-observation"],
+        }];
+      },
+    }, {
+      async upsertProjectionAndEnqueue(input) {
+        projected.push({ assetId: input.assetId, projectId: input.projectId, searchText: input.searchText });
+        return "event-1";
+      },
+    });
+    const trajectory = normalizeTrajectory({
+      instance_id: "repo__issue-projection",
+      repo: "org/repo",
+      resolved: true,
+      trajectory: [{ action: "pytest tests/test_cache.py", observation: "1 passed" }],
+    });
+
+    const result = await compiler.compile(trajectory, {
+      teamId,
+      ownerUserId,
+      projectId: "project-1",
+    });
+
+    expect(result.projectionFailures).toEqual([]);
+    expect(projected).toHaveLength(1);
+    expect(projected[0]).toMatchObject({ projectId: "project-1" });
+    expect(projected[0].searchText).toContain("Reset stale cache state");
+  });
+
   it("accepts a cited successful validation from an externally resolved trajectory without exit codes", async () => {
     const trajectory = normalizeTrajectory({
       instance_id: "repo__issue-external-result",

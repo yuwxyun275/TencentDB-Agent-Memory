@@ -40,8 +40,9 @@ setExtensionDebug(config.log.level === "debug");
 initClickHouse(config.clickhouse);
 
 // ── Initialize Langfuse tracing (official SDK) ───────────────────────────────
-initLangfuse(config).catch((err: unknown) => {
+await initLangfuse(config).catch((err: unknown) => {
   log.warn("langfuse.init_error", { error: String(err) });
+  return false;
 });
 
 // ── Initialize auth client (user_key verification + user_id resolution) ──────

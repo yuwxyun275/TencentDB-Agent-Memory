@@ -4,6 +4,7 @@ import type { AssetSourceKind } from "../metadata/types.js";
 import { newExternalAssetId } from "../metadata/utils/external-asset-id.js";
 import type { AssetExtractor } from "./extractor.js";
 import type { NormalizedTrajectory, VerifiedAssetCandidate } from "./types.js";
+import type { AssetProjectionInput } from "./production/types.js";
 import { verifyExtractedAsset } from "./verifier.js";
 
 export interface AssetCompilerOptions {
@@ -11,7 +12,12 @@ export interface AssetCompilerOptions {
   ownerUserId: string;
   createdBy?: string;
   repositoryRoot?: string;
+  projectId?: string;
   visibility?: "private" | "team" | "restricted";
+}
+
+export interface AssetProjectionSink {
+  upsertProjectionAndEnqueue(input: AssetProjectionInput): Promise<string>;
 }
 
 export interface AssetCompilationResult {
@@ -19,6 +25,7 @@ export interface AssetCompilationResult {
   createdAssetIds: string[];
   skippedDuplicates: number;
   candidates: VerifiedAssetCandidate[];
+  projectionFailures: Array<{ assetId: string; error: string }>;
 }
 
 function compiledSourceType(trajectory: NormalizedTrajectory): string {
@@ -37,6 +44,7 @@ export class TeamAssetCompiler {
   constructor(
     private readonly store: IMetadataStore,
     private readonly extractor: AssetExtractor,
+    private readonly projectionSink?: AssetProjectionSink,
   ) {}
 
   async compile(trajectory: NormalizedTrajectory, options: AssetCompilerOptions): Promise<AssetCompilationResult> {
@@ -50,6 +58,7 @@ export class TeamAssetCompiler {
     }
 
     const createdAssetIds: string[] = [];
+    const projectionFailures: Array<{ assetId: string; error: string }> = [];
     let skippedDuplicates = 0;
     for (const candidate of candidates) {
       if (existingHashes.has(candidate.contentHash)) {
@@ -107,7 +116,7 @@ export class TeamAssetCompiler {
           }),
         });
       }
-      await this.store.createAssetRevision({
+      const revision = await this.store.createAssetRevision({
         asset_id: asset.asset_id,
         asset_kind: candidate.kind,
         claim: candidate.claim,
@@ -125,9 +134,39 @@ export class TeamAssetCompiler {
           historicalChange: candidate.historicalChange,
         }),
       });
+      if (this.projectionSink && options.projectId) {
+        try {
+          await this.projectionSink.upsertProjectionAndEnqueue({
+            teamId: options.teamId,
+            projectId: options.projectId,
+            userId: options.ownerUserId,
+            assetId: asset.asset_id,
+            revisionId: revision.revision_id,
+            assetKind: revision.asset_kind,
+            name: asset.name,
+            searchText: [
+              asset.name,
+              revision.claim,
+              revision.evidence_summary ?? "",
+              revision.applicability_json,
+              revision.metadata_json,
+            ].join("\n"),
+            evidenceState: revision.evidence_state,
+            repository: trajectory.repository,
+            version: trajectory.version,
+            contentHash: revision.content_hash,
+            updatedAt: revision.created_at,
+          });
+        } catch (error) {
+          projectionFailures.push({
+            assetId: asset.asset_id,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+      }
       createdAssetIds.push(asset.asset_id);
       existingHashes.add(candidate.contentHash);
     }
-    return { trajectoryId: trajectory.trajectoryId, createdAssetIds, skippedDuplicates, candidates };
+    return { trajectoryId: trajectory.trajectoryId, createdAssetIds, skippedDuplicates, candidates, projectionFailures };
   }
 }

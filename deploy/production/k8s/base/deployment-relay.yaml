@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: team-assets-relay
+  namespace: tdai-memory
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: team-assets-relay }
+  template:
+    metadata:
+      labels: { app: team-assets-relay }
+    spec:
+      containers:
+        - name: relay
+          image: tdai-team-assets-platform:latest
+          command: ["node", "--import", "tsx", "scripts/team-assets/production-relay.ts"]
+          envFrom:
+            - configMapRef: { name: team-assets-platform }
+            - secretRef: { name: team-assets-platform-secrets }
+          env:
+            - { name: OTEL_SERVICE_NAME, value: tdai-team-assets-relay }
+          ports: [{ name: health, containerPort: 9081 }]
+          readinessProbe: { httpGet: { path: /, port: health }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /, port: health }, initialDelaySeconds: 10, periodSeconds: 10 }
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { cpu: "1", memory: 512Mi }

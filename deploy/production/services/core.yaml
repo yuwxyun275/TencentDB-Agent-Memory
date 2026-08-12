@@ -1,0 +1,41 @@
+deployMode: standalone
+stateBackend: local
+instanceId: default
+
+server:
+  host: 0.0.0.0
+  port: 8420
+
+data:
+  baseDir: /data/tdai-memory
+
+llm:
+  baseUrl: ""
+  apiKey: ""
+  model: ""
+
+memory:
+  capture: { enabled: false }
+  extraction: { enabled: false }
+  recall: { enabled: false }
+  storeBackend: sqlite
+  embedding: { provider: none }
+
+skill:
+  enabled: false
+
+observability:
+  otel:
+    enabled: true
+    endpoint: http://otel-collector:4318
+    protocol: http/protobuf
+    serviceName: tdai-team-assets-core
+    serviceVersion: production-local
+    logExportInterval: 1
+  clickhouse: { enabled: false }
+  kafka: { enabled: false }
+  langfuse: { enabled: false }
+
+metadata:
+  store:
+    sqliteBaseDir: /data/tdai-memory/metadata

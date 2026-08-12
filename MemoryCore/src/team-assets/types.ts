@@ -10,6 +10,8 @@ export interface CodingTaskContext {
   taskId: string;
   query: string;
   teamId: string;
+  /** Project boundary inside a team. Required by the production projection path. */
+  projectId?: string;
   repository?: string;
   /** Optional product boundary used by product-level assets. */
   productId?: string;
@@ -261,6 +263,10 @@ export interface AssetContextPackage {
   rerankError?: string;
   selectionFunnel?: AssetSelectionFunnel;
   policyDecision?: AdaptiveContextDecision;
+  cache?: {
+    status: "disabled" | "hit" | "miss" | "fallback";
+    key: string;
+  };
 }
 
 export type AssetContextStrategy = "minimal" | "ranked" | "full" | "oracle";

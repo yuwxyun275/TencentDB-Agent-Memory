@@ -1,0 +1,19 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: team-assets-core
+  namespace: tdai-memory
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: team-assets-core }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: team-assets-worker
+  namespace: tdai-memory
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: team-assets-worker }

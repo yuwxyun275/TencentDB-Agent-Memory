@@ -1,0 +1,33 @@
+server:
+  host: 0.0.0.0
+  port: 8096
+upstream:
+  url: http://127.0.0.1:9/v1/chat/completions
+  apiKey: ""
+log:
+  file: ""
+  verbose: false
+  level: info
+  backend: console
+langfuse:
+  enabled: false
+injection:
+  enabled: true
+  injectors: [team-assets]
+  teamAssets:
+    tokenBudget: 1200
+    maxAssets: 6
+extraction:
+  enabled: false
+  extractors: []
+sessionInit:
+  enabled: false
+tdai:
+  enabled: false
+auth:
+  enabled: false
+skill:
+  endpoint: http://core:8420
+  serviceToken: ""
+  serviceId: default
+  timeoutMs: 5000

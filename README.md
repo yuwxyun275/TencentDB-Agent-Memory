@@ -22,6 +22,9 @@
 
 ---
 
+> [!NOTE]
+> The `codex/topic4-production-platform` branch is a participant-maintained experimental branch built on the upstream TencentDB Agent Memory project for engineering work related to the Tencent Rhino-Bird Open Source Talent Program. It is not an official Tencent release. See the [Topic 4 project documentation](./docs/topic4/README_CN.md) for the competition work and the [production implementation report](./docs/production/IMPLEMENTATION_REPORT_CN.md) for architecture, deployment, verification, and stated limitations.
+
 > **Latest:** Team Memory Beta is evolving quickly — install it and start exploring in minutes.
 
 <td>

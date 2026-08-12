@@ -805,6 +805,7 @@ export interface RawYamlConfig {
   admin?: {
     apiKey?: string;
   };
+  memCommand?: Partial<MemCommandConfig>;
 }
 
 /** request event — written when a request is intercepted (metadata only, no messages). */

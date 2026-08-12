@@ -445,9 +445,12 @@ export function buildConfig(overrides: CliOverrides = {}): ProxyConfig {
     // backward-compat alias so existing deployments don't break. Prefer the
     // new name in config.example.yaml. When both are present, `skill:` wins.
     coreSkill: {
-      endpoint: yaml.skill?.endpoint ?? yaml.coreSkill?.endpoint ?? DEFAULT_CONFIG.coreSkill.endpoint,
-      serviceToken: yaml.skill?.serviceToken ?? yaml.coreSkill?.serviceToken ?? DEFAULT_CONFIG.coreSkill.serviceToken,
-      serviceId: yaml.skill?.serviceId ?? yaml.coreSkill?.serviceId ?? DEFAULT_CONFIG.coreSkill.serviceId,
+      endpoint: process.env.TDAI_CORE_SKILL_ENDPOINT
+        ?? yaml.skill?.endpoint ?? yaml.coreSkill?.endpoint ?? DEFAULT_CONFIG.coreSkill.endpoint,
+      serviceToken: process.env.TDAI_CORE_SKILL_TOKEN
+        ?? yaml.skill?.serviceToken ?? yaml.coreSkill?.serviceToken ?? DEFAULT_CONFIG.coreSkill.serviceToken,
+      serviceId: process.env.TDAI_CORE_SKILL_SERVICE_ID
+        ?? yaml.skill?.serviceId ?? yaml.coreSkill?.serviceId ?? DEFAULT_CONFIG.coreSkill.serviceId,
       timeoutMs: yaml.skill?.timeoutMs ?? yaml.coreSkill?.timeoutMs ?? DEFAULT_CONFIG.coreSkill.timeoutMs,
     },
     knowledge: {

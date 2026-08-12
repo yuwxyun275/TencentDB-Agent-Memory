@@ -1,0 +1,53 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: team-assets-platform
+  namespace: tdai-memory
+data:
+  TDAI_OTEL_ENABLED: "true"
+  OTEL_SERVICE_NAME: tdai-team-assets
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector.observability:4318
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  TEAM_ASSET_CACHE_ENABLED: "true"
+  TEAM_ASSET_CACHE_TTL_SECONDS: "60"
+  TEAM_ASSET_MYSQL_PROJECTION_ENABLED: "true"
+  TEAM_ASSET_RELAY_BATCH_SIZE: "100"
+  TEAM_ASSET_WORKER_BATCH_SIZE: "20"
+  proxy.yaml: |
+    server: { host: 0.0.0.0, port: 8096 }
+    upstream: { url: "http://127.0.0.1:9/v1/chat/completions", apiKey: "" }
+    log: { file: "", verbose: false, level: info, backend: console }
+    langfuse: { enabled: false }
+    injection:
+      enabled: true
+      injectors: [team-assets]
+      teamAssets: { tokenBudget: 1200, maxAssets: 6 }
+    extraction: { enabled: false, extractors: [] }
+    sessionInit: { enabled: false }
+    tdai: { enabled: false }
+    auth: { enabled: false }
+    skill:
+      endpoint: http://team-assets-core:8420
+      serviceToken: ""
+      serviceId: default
+      timeoutMs: 5000
+  tdai-gateway.yaml: |
+    deployMode: service
+    server:
+      host: 0.0.0.0
+      port: 8420
+    data:
+      baseDir: /data/tdai-memory
+    memory:
+      capture: { enabled: true }
+      recall: { enabled: true, maxResults: 5, strategy: hybrid }
+      storeBackend: sqlite
+      embedding: { provider: none }
+    observability:
+      otel: { enabled: true }
+      langfuse: { enabled: true }
+    metadata:
+      store:
+        mongoUri: "${TDAI_METADATA_MONGO_URI}"
+        mongoDbPrefix: tdai_metadata
+        mongoTransactions: true

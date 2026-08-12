@@ -1,0 +1,16 @@
+{
+  "protocol": "team-assets-stream-direct-fallback-v1",
+  "generatedAt": "2026-08-12T08:17:26.596Z",
+  "passed": true,
+  "eventId": "f61ed788-4088-4492-be4f-13ce9f3bde07",
+  "result": {
+    "claimed": 1,
+    "published": 0,
+    "directFallbacks": 1,
+    "failed": 0,
+    "dead": 0
+  },
+  "fallbackEventIds": [
+    "f61ed788-4088-4492-be4f-13ce9f3bde07"
+  ]
+}

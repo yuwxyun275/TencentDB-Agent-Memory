@@ -1,0 +1,31 @@
+{
+  "protocol": "team-assets-redis-read-through-load-v1",
+  "generatedAt": "2026-08-12T08:02:48.959Z",
+  "configuration": {
+    "requests": 5000,
+    "concurrency": 50,
+    "keySpace": 24,
+    "candidateLimit": 200
+  },
+  "result": {
+    "succeeded": 5000,
+    "failed": 0,
+    "durationMs": 257.145042,
+    "qps": 19444.27923288523,
+    "cache": {
+      "hits": 4976,
+      "misses": 71,
+      "writes": 24,
+      "fallbacks": 0,
+      "invalidations": 0,
+      "hitRate": 0.9859322369724589
+    },
+    "latencyMs": {
+      "p50": 1.2666250000000332,
+      "p95": 2.0978749999999877,
+      "p99": 52.426333,
+      "max": 139.533417
+    },
+    "errors": []
+  }
+}

@@ -1,0 +1,28 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: team-assets-worker
+  namespace: tdai-memory
+spec:
+  replicas: 3
+  selector:
+    matchLabels: { app: team-assets-worker }
+  template:
+    metadata:
+      labels: { app: team-assets-worker }
+    spec:
+      containers:
+        - name: worker
+          image: tdai-team-assets-platform:latest
+          command: ["node", "--import", "tsx", "scripts/team-assets/production-worker.ts"]
+          envFrom:
+            - configMapRef: { name: team-assets-platform }
+            - secretRef: { name: team-assets-platform-secrets }
+          env:
+            - { name: OTEL_SERVICE_NAME, value: tdai-team-assets-worker }
+          ports: [{ name: health, containerPort: 9082 }]
+          readinessProbe: { httpGet: { path: /, port: health }, periodSeconds: 5 }
+          livenessProbe: { httpGet: { path: /, port: health }, initialDelaySeconds: 10, periodSeconds: 10 }
+          resources:
+            requests: { cpu: 200m, memory: 256Mi }
+            limits: { cpu: "2", memory: 1Gi }

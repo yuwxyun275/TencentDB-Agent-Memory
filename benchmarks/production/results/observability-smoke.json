@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "topic4-production-observability-smoke-v1",
+  "status": "passed",
+  "modelCalls": 0,
+  "collector": {
+    "version": "0.123.0",
+    "health": "Server available",
+    "otlpHttp": "http://127.0.0.1:14318"
+  },
+  "jaeger": {
+    "version": "1.62.0",
+    "host": "http://127.0.0.1:16686",
+    "serviceName": "tdai-observability-smoke-1786527416921",
+    "traceId": "cd3779a1619b98105ca137e0fc209d82",
+    "verified": true
+  },
+  "prometheus": {
+    "version": "3.2.1",
+    "host": "http://127.0.0.1:19090",
+    "targetHealth": "up",
+    "metric": "team_assets_observability_smoke",
+    "value": 1,
+    "verified": true
+  }
+}

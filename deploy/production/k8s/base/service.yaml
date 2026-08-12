@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: team-assets-core
+  namespace: tdai-memory
+spec:
+  selector: { app: team-assets-core }
+  ports:
+    - { name: http, port: 8420, targetPort: http }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: team-assets-proxy
+  namespace: tdai-memory
+spec:
+  selector: { app: team-assets-proxy }
+  ports:
+    - { name: http, port: 8096, targetPort: http }

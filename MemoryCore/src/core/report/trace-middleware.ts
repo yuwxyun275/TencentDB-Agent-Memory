@@ -14,7 +14,16 @@
  */
 
 import http from "node:http";
+import {
+  context,
+  propagation,
+  ROOT_CONTEXT,
+  SpanKind,
+  SpanStatusCode,
+  trace,
+} from "@opentelemetry/api";
 import { getObservabilityBackend } from "./factory.js";
+import { isOTelSDKInitialized } from "./otel-sdk-init.js";
 import type { ISpan } from "./types.js";
 
 // 重导出 Span 类型（保持向后兼容）
@@ -32,6 +41,50 @@ export async function wrapWithTrace(
   res: http.ServerResponse,
   handler: () => Promise<void>,
 ): Promise<void> {
+  if (isOTelSDKInitialized()) {
+    const pathname = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`).pathname;
+    if (pathname === "/health") return handler();
+
+    const parentContext = propagation.extract(ROOT_CONTEXT, req.headers, {
+      get(carrier, key) {
+        const value = carrier[key.toLowerCase()];
+        return Array.isArray(value) ? value[0] : value;
+      },
+      keys(carrier) {
+        return Object.keys(carrier);
+      },
+    });
+    const tracer = trace.getTracer("tdai-memory-core");
+    return tracer.startActiveSpan(
+      "core.request",
+      {
+        kind: SpanKind.SERVER,
+        attributes: {
+          "http.request.method": req.method?.toUpperCase() ?? "GET",
+          "url.path": pathname,
+          "server.address": req.headers.host ?? "",
+        },
+      },
+      parentContext,
+      async (span) => {
+        res.setHeader("x-trace-id", span.spanContext().traceId);
+        try {
+          await handler();
+          span.setAttribute("http.response.status_code", res.statusCode);
+          span.setStatus(res.statusCode >= 400
+            ? { code: SpanStatusCode.ERROR, message: `HTTP ${res.statusCode}` }
+            : { code: SpanStatusCode.OK });
+        } catch (error) {
+          const err = error instanceof Error ? error : new Error(String(error));
+          span.recordException(err);
+          span.setStatus({ code: SpanStatusCode.ERROR, message: err.message });
+          throw error;
+        } finally {
+          span.end();
+        }
+      },
+    );
+  }
   try {
     return await getObservabilityBackend().traceMiddleware.wrapWithTrace(req, res, handler);
   } catch (err) {
@@ -65,6 +118,12 @@ export function startChildSpan(
   attrs: Record<string, string | number | boolean> = {},
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 ): any {
+  if (isOTelSDKInitialized()) {
+    return trace.getTracer("tdai-memory-core").startSpan(name, {
+      kind: SpanKind.INTERNAL,
+      attributes: attrs,
+    }, context.active());
+  }
   try {
     return getObservabilityBackend().traceMiddleware.startChildSpan(name, attrs);
   } catch {
@@ -86,6 +145,26 @@ export async function withSpan<T>(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   fn: (span: any) => Promise<T>,
 ): Promise<T> {
+  if (isOTelSDKInitialized()) {
+    return trace.getTracer("tdai-memory-core").startActiveSpan(
+      name,
+      { kind: SpanKind.INTERNAL, attributes: attrs },
+      async (span) => {
+        try {
+          const value = await fn(span);
+          span.setStatus({ code: SpanStatusCode.OK });
+          return value;
+        } catch (error) {
+          const err = error instanceof Error ? error : new Error(String(error));
+          span.recordException(err);
+          span.setStatus({ code: SpanStatusCode.ERROR, message: err.message });
+          throw error;
+        } finally {
+          span.end();
+        }
+      },
+    );
+  }
   try {
     return await getObservabilityBackend().traceMiddleware.withSpan(name, attrs, fn);
   } catch (err) {

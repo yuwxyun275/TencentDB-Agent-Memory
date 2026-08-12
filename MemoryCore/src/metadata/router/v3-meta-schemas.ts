@@ -348,6 +348,7 @@ export const assetListAccessibleSchema = userIdOrKeyFields
 export const teamAssetContextSchema = z.object({
   task_id: nonEmpty,
   team_id: nonEmpty,
+  project_id: z.string().max(500).optional(),
   query: z.string().min(1).max(20_000),
   repository: z.string().max(500).optional(),
   product_id: z.string().max(500).optional(),
@@ -363,6 +364,7 @@ export const teamAssetContextSchema = z.object({
 export const teamAssetEventAppendSchema = z.object({
   asset_id: nonEmpty,
   task_id: nonEmpty,
+  project_id: z.string().max(500).optional(),
   event_type: z.enum(["recalled", "selected", "injected", "used", "validated", "contributed", "corrected"]),
   actor_type: z.enum(["system", "agent", "user", "validator"]).default("system"),
   actor_id: nonEmpty,
