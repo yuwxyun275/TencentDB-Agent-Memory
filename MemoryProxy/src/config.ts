@@ -77,6 +77,7 @@ export const DEFAULT_CONFIG: ProxyConfig = {
     enabled: false,
     injectors: ["skill", "knowledge", "tdai-memory"],
     assetReflection: { markerOptIn: false },
+    teamAssets: { tokenBudget: 1200, maxAssets: 6 },
   },
   // Extraction (write-side) defaults to fully permissive so that a config
   // without the `extraction:` block behaves identically to the pre-gate
@@ -386,6 +387,10 @@ export function buildConfig(overrides: CliOverrides = {}): ProxyConfig {
         markerOptIn: typeof yaml.injection?.assetReflection?.markerOptIn === "boolean"
           ? yaml.injection.assetReflection.markerOptIn
           : DEFAULT_CONFIG.injection.assetReflection!.markerOptIn,
+      },
+      teamAssets: {
+        tokenBudget: yaml.injection?.teamAssets?.tokenBudget ?? DEFAULT_CONFIG.injection.teamAssets!.tokenBudget,
+        maxAssets: yaml.injection?.teamAssets?.maxAssets ?? DEFAULT_CONFIG.injection.teamAssets!.maxAssets,
       },
     },
     extraction: {

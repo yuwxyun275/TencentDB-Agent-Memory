@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "run_id": "topic4-frozen-50-v2",
+  "created_at": "2026-08-07T18:05:00Z",
+  "git_commit": "0aff21a2d9f2b8a0354aaa80a2e586aab4054562",
+  "code_sha256": "b3b3f9f6458e6670aa78bf2a88b40c44c29ef2f8420d60803ce19f75aecd4eea",
+  "tasks": {
+    "path": "benchmarks/topic4/data/prepared/frozen-50.jsonl",
+    "count": 50,
+    "sha256": "c1d7f0cd8777cb2ef33c3bc2f134c2ec8ac82168d220a8dd3578a4dee8ede309"
+  },
+  "sources": {
+    "count": 40,
+    "sha256": "f2e7250afef2030a566b9f66b52a0ce1aee4f12dc067f9d039355ca57b268d2b"
+  },
+  "database": {
+    "path": "/private/tmp/topic4-frozen-50-eval-v2.sqlite",
+    "sha256": "c3b1a063ded846360bb253a79c3174137886409fbe9fec1257ffca6b260369b1",
+    "journal_mode": "WAL"
+  },
+  "workspaces": {
+    "path": "/private/tmp/topic4-frozen-50-workspaces-v2",
+    "count": 200,
+    "sha256": "78291472deb832a8661de268a46c7b98f9f2aa981f47c01a68cdd8e79b1fcb3d"
+  },
+  "output": "/private/tmp/topic4-frozen-50-runs-v2",
+  "model": "deepseek-v4-flash",
+  "modes": [
+    "no_assets",
+    "full_context",
+    "minimal_context",
+    "ablation"
+  ],
+  "per_mode_concurrency": 2,
+  "total_concurrency": 8,
+  "embedding_provider": "local",
+  "token_budget": 1200,
+  "max_assets": 5,
+  "max_turns": 30,
+  "timeout_ms": 1800000
+}

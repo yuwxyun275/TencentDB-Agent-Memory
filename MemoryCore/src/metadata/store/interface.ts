@@ -24,6 +24,12 @@ import type {
   AppendParticipationLogInput,
   ParticipationLogFilter,
   AssetEntity,
+  AssetSourceEntity,
+  AssetRevisionEntity,
+  AssetMechanismEmbeddingEntity,
+  AssetEventEntity,
+  AssetActionLinkEntity,
+  AssetEvalRunEntity,
   FixedAssetBindingEntity,
   AgentFixedAssetCountRow,
   AclEntity,
@@ -34,12 +40,22 @@ import type {
   CreateAgentInput,
   CreateTaskInput,
   CreateAssetInput,
+  AddAssetSourceInput,
+  CreateAssetRevisionInput,
+  UpsertAssetMechanismEmbeddingInput,
+  AppendAssetEventInput,
+  CreateAssetActionLinkInput,
+  CreateAssetEvalRunInput,
   FixedAssetBindingInput,
   GrantAclInput,
   AgentFilter,
   TaskFilter,
   TeamFilter,
   AssetFilter,
+  AssetEventFilter,
+  AssetActionLinkFilter,
+  AssetEvalRunFilter,
+  AssetMechanismEmbeddingFilter,
   BatchDeleteResult,
   ListPage,
   PaginationParams,
@@ -144,6 +160,26 @@ export interface IMetadataStore {
   deleteAssets(assetIds: string[]): MaybePromise<BatchDeleteResult>;
   listAssetsByTeam(teamId: string, pagination?: PaginationParams | null, filter?: AssetFilter): MaybePromise<ListPage<AssetEntity>>;
   touchAssetUsage(assetId: string): MaybePromise<void>;
+
+  // ── Team asset evidence ledger ──
+  addAssetSource(input: AddAssetSourceInput): MaybePromise<AssetSourceEntity>;
+  listAssetSources(assetId: string, pagination?: PaginationParams | null): MaybePromise<ListPage<AssetSourceEntity>>;
+  createAssetRevision(input: CreateAssetRevisionInput): MaybePromise<AssetRevisionEntity>;
+  getLatestAssetRevision(assetId: string): MaybePromise<AssetRevisionEntity | null>;
+  listAssetRevisions(assetId: string, pagination?: PaginationParams | null): MaybePromise<ListPage<AssetRevisionEntity>>;
+  upsertAssetMechanismEmbedding(input: UpsertAssetMechanismEmbeddingInput): MaybePromise<AssetMechanismEmbeddingEntity>;
+  listAssetMechanismEmbeddings(
+    filter: AssetMechanismEmbeddingFilter,
+    pagination?: PaginationParams | null,
+  ): MaybePromise<ListPage<AssetMechanismEmbeddingEntity>>;
+  appendAssetEvent(input: AppendAssetEventInput): MaybePromise<AssetEventEntity>;
+  listAssetEvents(filter: AssetEventFilter, pagination?: PaginationParams | null): MaybePromise<ListPage<AssetEventEntity>>;
+  createAssetActionLink(input: CreateAssetActionLinkInput): MaybePromise<AssetActionLinkEntity>;
+  listAssetActionLinks(filter: AssetActionLinkFilter, pagination?: PaginationParams | null): MaybePromise<ListPage<AssetActionLinkEntity>>;
+  createAssetEvalRun(input: CreateAssetEvalRunInput): MaybePromise<AssetEvalRunEntity>;
+  updateAssetEvalRun(evalRunId: string, patch: Partial<AssetEvalRunEntity>): MaybePromise<AssetEvalRunEntity | null>;
+  getAssetEvalRun(evalRunId: string): MaybePromise<AssetEvalRunEntity | null>;
+  listAssetEvalRuns(filter: AssetEvalRunFilter, pagination?: PaginationParams | null): MaybePromise<ListPage<AssetEvalRunEntity>>;
 
   // ── AgentFixedAsset ──（setAgentFixedAssets 全量替换）
   setAgentFixedAssets(agentId: string, bindings: FixedAssetBindingInput[]): MaybePromise<void>;

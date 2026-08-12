@@ -1,0 +1,45 @@
+{
+  "schema_version": "topic4-provenance-v3-manifest-v1",
+  "generated_at": "2026-08-08T07:07:16Z",
+  "database": {
+    "working_copy": "/private/tmp/topic4-public-200-assets-v3-provenance.sqlite",
+    "sha256": "798a3eee5bbb51e007752761c0504db50d32245e896825af94ad99849c0538ce",
+    "integrity_check": "ok",
+    "source_database_preserved": "/private/tmp/topic4-public-200-assets-v2.sqlite"
+  },
+  "paired_run": {
+    "instance_id": "pytest-dev__pytest-7236",
+    "baseline_run_id": "f6699ed0-e678-49d0-9641-7659fbbc4e6c",
+    "evaluated_run_id": "7ebad150-f87f-47a5-ae6a-ead8382eb6b3",
+    "baseline_resolved": false,
+    "evaluated_resolved": true,
+    "lifecycle_assets": {
+      "recalled": 1,
+      "selected": 1,
+      "injected": 1,
+      "used": 1,
+      "validated": 1,
+      "contributed": 1
+    },
+    "all_lifecycle_events_scoped_to_evaluated_run": true,
+    "idempotent_import_verified": true
+  },
+  "artifacts": {
+    "html_report": {
+      "path": "benchmarks/topic4/topic4-pytest-contribution-v2-report.html",
+      "sha256": "fa5cb975fdef73fdbe6ba81082e1b9e2aabd817140dd65144565e39c374fd6f3"
+    },
+    "structured_result": {
+      "path": "benchmarks/topic4/topic4-pytest-contribution-v1-results.json",
+      "sha256": "19c17d947e83f8c1258197480a794e5ae665500008f16e9329b0ca486684509e"
+    },
+    "baseline_official_report_sha256": "77b8242b3724082d66f5f313ae9319be905671096038cc1f9b6994c6812e1ca6",
+    "minimal_official_report_sha256": "e3ab757a2776f752a9d7d75f0ae2502adb06e1f7a7013f5b0567508eeebda0e7"
+  },
+  "persistent_backup": "/Users/xiaomo/Projects/agent/TencentDB-Agent-Memory-eval-backups/topic4-provenance-v3-20260808",
+  "claims": {
+    "task_success_gain_demonstrated": true,
+    "aggregate_token_reduction_claimed": false,
+    "reason": "One paired task improved from an empty patch to an official pass, but minimal context used more total tokens and the sample size is one."
+  }
+}

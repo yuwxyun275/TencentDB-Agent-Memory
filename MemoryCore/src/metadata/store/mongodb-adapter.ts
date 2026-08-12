@@ -37,6 +37,12 @@ import type {
   AppendParticipationLogInput,
   ParticipationLogFilter,
   AssetEntity,
+  AssetSourceEntity,
+  AssetRevisionEntity,
+  AssetMechanismEmbeddingEntity,
+  AssetEventEntity,
+  AssetActionLinkEntity,
+  AssetEvalRunEntity,
   FixedAssetBindingEntity,
   AclEntity,
   CreateUserInput,
@@ -46,11 +52,21 @@ import type {
   CreateAgentInput,
   CreateTaskInput,
   CreateAssetInput,
+  AddAssetSourceInput,
+  CreateAssetRevisionInput,
+  UpsertAssetMechanismEmbeddingInput,
+  AppendAssetEventInput,
+  CreateAssetActionLinkInput,
+  CreateAssetEvalRunInput,
   FixedAssetBindingInput,
   GrantAclInput,
   AgentFilter,
   TaskFilter,
   AssetFilter,
+  AssetEventFilter,
+  AssetActionLinkFilter,
+  AssetEvalRunFilter,
+  AssetMechanismEmbeddingFilter,
   BatchDeleteResult,
   ListPage,
   PaginationParams,
@@ -63,6 +79,7 @@ import type {
 } from "../types.js";
 import { DEFAULT_PAGINATION } from "../pagination.js";
 import { buildChatMemoryAssetId } from "../utils/chat-memory-asset.js";
+import type { IMetadataStore } from "./interface.js";
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -225,6 +242,38 @@ export class MongoMetadataStore implements IMetadataStore {
     // ── meta_assets ──
     await this.ensureIndex("meta_assets", { asset_id: 1 }, { unique: true });
     await this.ensureIndex("meta_assets", { team_id: 1, status: 1, created_at: -1 });
+
+    // ── Team asset evidence ledger ──
+    await this.ensureIndex("meta_asset_sources", { source_id: 1 }, { unique: true });
+    await this.ensureIndex(
+      "meta_asset_sources",
+      { asset_id: 1, source_kind: 1, source_uri: 1, source_span: 1 },
+      { unique: true },
+    );
+    await this.ensureIndex("meta_asset_sources", { asset_id: 1, created_at: -1 });
+    await this.ensureIndex("meta_asset_revisions", { revision_id: 1 }, { unique: true });
+    await this.ensureIndex("meta_asset_revisions", { asset_id: 1, revision: -1 }, { unique: true });
+    await this.ensureIndex("meta_asset_revisions", { asset_kind: 1, evidence_state: 1, created_at: -1 });
+    await this.ensureIndex("meta_asset_mechanism_embeddings", { embedding_id: 1 }, { unique: true });
+    await this.ensureIndex(
+      "meta_asset_mechanism_embeddings",
+      { asset_id: 1, revision_id: 1, provider: 1, model: 1, dimensions: 1, prompt_version: 1 },
+      { unique: true },
+    );
+    await this.ensureIndex(
+      "meta_asset_mechanism_embeddings",
+      { provider: 1, model: 1, dimensions: 1, prompt_version: 1, updated_at: -1 },
+    );
+    await this.ensureIndex("meta_asset_mechanism_embeddings", { asset_id: 1, revision_id: 1 });
+    await this.ensureIndex("meta_asset_events", { event_id: 1 }, { unique: true });
+    await this.ensureIndex("meta_asset_events", { asset_id: 1, created_at: -1 });
+    await this.ensureIndex("meta_asset_events", { task_id: 1, event_type: 1, created_at: -1 });
+    await this.ensureIndex("meta_asset_action_links", { link_id: 1 }, { unique: true });
+    await this.ensureIndex("meta_asset_action_links", { asset_id: 1, created_at: -1 });
+    await this.ensureIndex("meta_asset_action_links", { task_id: 1, created_at: -1 });
+    await this.ensureIndex("meta_asset_eval_runs", { eval_run_id: 1 }, { unique: true });
+    await this.ensureIndex("meta_asset_eval_runs", { task_id: 1, mode: 1, created_at: -1 });
+    await this.ensureIndex("meta_asset_eval_runs", { asset_id: 1, created_at: -1 });
 
     // ── meta_agent_fixed_assets ──
     await this.ensureIndex("meta_agent_fixed_assets", { agent_id: 1, asset_id: 1 }, { unique: true });
@@ -1048,6 +1097,12 @@ export class MongoMetadataStore implements IMetadataStore {
         continue;
       }
       await this.withTx(async (session) => {
+        await this.col("meta_asset_action_links").deleteMany({ asset_id: id }, { session });
+        await this.col("meta_asset_events").deleteMany({ asset_id: id }, { session });
+        await this.col("meta_asset_eval_runs").deleteMany({ asset_id: id }, { session });
+        await this.col("meta_asset_mechanism_embeddings").deleteMany({ asset_id: id }, { session });
+        await this.col("meta_asset_revisions").deleteMany({ asset_id: id }, { session });
+        await this.col("meta_asset_sources").deleteMany({ asset_id: id }, { session });
         await this.col("meta_agent_fixed_assets").deleteMany({ asset_id: id }, { session });
         await this.col("meta_asset_acl").deleteMany({ asset_id: id }, { session });
         await this.col("meta_assets").deleteOne({ asset_id: id }, { session });
@@ -1071,6 +1126,249 @@ export class MongoMetadataStore implements IMetadataStore {
       { asset_id: assetId },
       { $inc: { usage_count: 1 }, $set: { last_used_at: nowIso() } },
     );
+  }
+
+  // ============================================================
+  // Team asset evidence ledger
+  // ============================================================
+  async addAssetSource(input: AddAssetSourceInput): Promise<AssetSourceEntity> {
+    const createdAt = nowIso();
+    const source: AssetSourceEntity = {
+      source_id: input.source_id ?? generateRelationId(),
+      asset_id: input.asset_id,
+      source_kind: input.source_kind,
+      source_uri: input.source_uri,
+      source_span: input.source_span ?? null,
+      content_hash: input.content_hash,
+      observed_version: input.observed_version ?? null,
+      captured_at: input.captured_at ?? createdAt,
+      metadata_json: input.metadata_json ?? "{}",
+      created_at: createdAt,
+    };
+    await this.col("meta_asset_sources").insertOne({ ...source });
+    return source;
+  }
+
+  async listAssetSources(assetId: string, pagination?: PaginationParams | null): Promise<ListPage<AssetSourceEntity>> {
+    return this.paginatedFind(
+      "meta_asset_sources",
+      { asset_id: assetId },
+      pagination,
+      { created_at: -1 },
+      (d) => d as AssetSourceEntity,
+    );
+  }
+
+  async createAssetRevision(input: CreateAssetRevisionInput): Promise<AssetRevisionEntity> {
+    const latest = await this.col<AssetRevisionEntity>("meta_asset_revisions")
+      .findOne({ asset_id: input.asset_id } as Document, { ...PROJECT_NO_ID, sort: { revision: -1 } });
+    const revision: AssetRevisionEntity = {
+      revision_id: input.revision_id ?? generateRelationId(),
+      asset_id: input.asset_id,
+      revision: input.revision ?? ((latest?.revision ?? 0) + 1),
+      asset_kind: input.asset_kind,
+      claim: input.claim,
+      applicability_json: input.applicability_json ?? "{}",
+      evidence_summary: input.evidence_summary ?? null,
+      extraction_score_json: input.extraction_score_json ?? "{}",
+      evidence_state: input.evidence_state ?? "candidate",
+      content_hash: input.content_hash,
+      created_by: input.created_by,
+      metadata_json: input.metadata_json ?? "{}",
+      created_at: nowIso(),
+    };
+    await this.col("meta_asset_revisions").insertOne({ ...revision });
+    return revision;
+  }
+
+  async getLatestAssetRevision(assetId: string): Promise<AssetRevisionEntity | null> {
+    return this.col<AssetRevisionEntity>("meta_asset_revisions").findOne(
+      { asset_id: assetId } as Document,
+      { ...PROJECT_NO_ID, sort: { revision: -1 } },
+    ) as Promise<AssetRevisionEntity | null>;
+  }
+
+  async listAssetRevisions(assetId: string, pagination?: PaginationParams | null): Promise<ListPage<AssetRevisionEntity>> {
+    return this.paginatedFind(
+      "meta_asset_revisions",
+      { asset_id: assetId },
+      pagination,
+      { revision: -1 },
+      (d) => d as AssetRevisionEntity,
+    );
+  }
+
+  async upsertAssetMechanismEmbedding(
+    input: UpsertAssetMechanismEmbeddingInput,
+  ): Promise<AssetMechanismEmbeddingEntity> {
+    const now = nowIso();
+    const filter: Document = {
+      asset_id: input.asset_id,
+      revision_id: input.revision_id,
+      provider: input.provider,
+      model: input.model,
+      dimensions: input.dimensions,
+      prompt_version: input.prompt_version,
+    };
+    await this.col("meta_asset_mechanism_embeddings").updateOne(
+      filter,
+      {
+        $set: {
+          input_hash: input.input_hash,
+          vector_base64: input.vector_base64,
+          metadata_json: input.metadata_json ?? "{}",
+          updated_at: now,
+        },
+        $setOnInsert: {
+          embedding_id: input.embedding_id ?? generateRelationId(),
+          ...filter,
+          created_at: now,
+        },
+      },
+      { upsert: true },
+    );
+    return this.col<AssetMechanismEmbeddingEntity>("meta_asset_mechanism_embeddings").findOne(
+      filter,
+      PROJECT_NO_ID,
+    ) as Promise<AssetMechanismEmbeddingEntity>;
+  }
+
+  async listAssetMechanismEmbeddings(
+    filter: AssetMechanismEmbeddingFilter,
+    pagination?: PaginationParams | null,
+  ): Promise<ListPage<AssetMechanismEmbeddingEntity>> {
+    const query: Document = {};
+    for (const [key, value] of Object.entries(filter)) {
+      if (value !== undefined) query[key] = value;
+    }
+    return this.paginatedFind(
+      "meta_asset_mechanism_embeddings",
+      query,
+      pagination,
+      { updated_at: -1, embedding_id: -1 },
+      (document) => document as AssetMechanismEmbeddingEntity,
+    );
+  }
+
+  async appendAssetEvent(input: AppendAssetEventInput): Promise<AssetEventEntity> {
+    const event: AssetEventEntity = {
+      event_id: input.event_id ?? generateRelationId(),
+      asset_id: input.asset_id,
+      task_id: input.task_id ?? null,
+      event_type: input.event_type,
+      actor_type: input.actor_type ?? "system",
+      actor_id: input.actor_id,
+      trace_id: input.trace_id ?? null,
+      relevance_score: input.relevance_score ?? null,
+      selection_score: input.selection_score ?? null,
+      token_cost: input.token_cost ?? null,
+      detail_json: input.detail_json ?? "{}",
+      created_at: input.created_at ?? nowIso(),
+    };
+    await this.col("meta_asset_events").insertOne({ ...event });
+    return event;
+  }
+
+  async listAssetEvents(filter: AssetEventFilter, pagination?: PaginationParams | null): Promise<ListPage<AssetEventEntity>> {
+    return this.paginatedFind(
+      "meta_asset_events",
+      this.evidenceQuery(filter),
+      pagination,
+      { created_at: -1 },
+      (d) => d as AssetEventEntity,
+    );
+  }
+
+  async createAssetActionLink(input: CreateAssetActionLinkInput): Promise<AssetActionLinkEntity> {
+    const link: AssetActionLinkEntity = {
+      link_id: input.link_id ?? generateRelationId(),
+      asset_id: input.asset_id,
+      task_id: input.task_id,
+      event_id: input.event_id ?? null,
+      action_type: input.action_type,
+      action_ref: input.action_ref,
+      description: input.description,
+      evidence_ref: input.evidence_ref ?? null,
+      validation_status: input.validation_status ?? "pending",
+      metadata_json: input.metadata_json ?? "{}",
+      created_at: nowIso(),
+    };
+    await this.col("meta_asset_action_links").insertOne({ ...link });
+    return link;
+  }
+
+  async listAssetActionLinks(filter: AssetActionLinkFilter, pagination?: PaginationParams | null): Promise<ListPage<AssetActionLinkEntity>> {
+    return this.paginatedFind(
+      "meta_asset_action_links",
+      this.evidenceQuery(filter),
+      pagination,
+      { created_at: -1 },
+      (d) => d as AssetActionLinkEntity,
+    );
+  }
+
+  async createAssetEvalRun(input: CreateAssetEvalRunInput): Promise<AssetEvalRunEntity> {
+    const run: AssetEvalRunEntity = {
+      eval_run_id: input.eval_run_id ?? generateRelationId(),
+      task_id: input.task_id,
+      asset_id: input.asset_id ?? null,
+      mode: input.mode,
+      status: input.status ?? "running",
+      task_success: input.task_success ?? null,
+      input_tokens: input.input_tokens ?? 0,
+      output_tokens: input.output_tokens ?? 0,
+      total_tokens: input.total_tokens ?? (input.input_tokens ?? 0) + (input.output_tokens ?? 0),
+      tool_calls: input.tool_calls ?? 0,
+      retries: input.retries ?? 0,
+      duration_ms: input.duration_ms ?? null,
+      baseline_run_id: input.baseline_run_id ?? null,
+      result_ref: input.result_ref ?? null,
+      delta_json: input.delta_json ?? "{}",
+      metadata_json: input.metadata_json ?? "{}",
+      created_at: nowIso(),
+      completed_at: input.completed_at ?? null,
+    };
+    await this.col("meta_asset_eval_runs").insertOne({ ...run });
+    return run;
+  }
+
+  async updateAssetEvalRun(evalRunId: string, patch: Partial<AssetEvalRunEntity>): Promise<AssetEvalRunEntity | null> {
+    await this.patchOne(
+      "meta_asset_eval_runs",
+      { eval_run_id: evalRunId },
+      patch,
+      ["status", "task_success", "input_tokens", "output_tokens", "total_tokens", "tool_calls", "retries",
+        "duration_ms", "baseline_run_id", "result_ref", "delta_json", "metadata_json", "completed_at"],
+      false,
+    );
+    return this.getAssetEvalRun(evalRunId);
+  }
+
+  async getAssetEvalRun(evalRunId: string): Promise<AssetEvalRunEntity | null> {
+    return this.col<AssetEvalRunEntity>("meta_asset_eval_runs").findOne(
+      { eval_run_id: evalRunId } as Document,
+      PROJECT_NO_ID,
+    ) as Promise<AssetEvalRunEntity | null>;
+  }
+
+  async listAssetEvalRuns(filter: AssetEvalRunFilter, pagination?: PaginationParams | null): Promise<ListPage<AssetEvalRunEntity>> {
+    return this.paginatedFind(
+      "meta_asset_eval_runs",
+      this.evidenceQuery(filter),
+      pagination,
+      { created_at: -1 },
+      (d) => d as AssetEvalRunEntity,
+    );
+  }
+
+  private evidenceQuery(filter: Record<string, unknown>): Document {
+    const supported = ["asset_id", "task_id", "event_type", "validation_status", "mode", "status"];
+    const query: Document = {};
+    for (const key of supported) {
+      const value = filter[key];
+      if (typeof value === "string" && value) query[key] = value;
+    }
+    return query;
   }
 
   // ============================================================

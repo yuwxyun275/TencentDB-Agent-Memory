@@ -44,6 +44,14 @@
     "smoke:skill:inject": "tsx scripts/smoke-skill/smoke-skill-inject.ts",
     "smoke:skill:all": "tsx scripts/smoke-skill/smoke-skill-all.ts",
     "import:opik": "tsx scripts/import-opik-to-memory-core/index.ts",
+    "team-assets": "tsx scripts/team-assets/cli.ts",
+    "team-assets:eval": "tsx scripts/team-assets/eval-runner.ts",
+    "team-assets:diagnose": "tsx scripts/team-assets/context-diagnostic.ts",
+    "team-assets:audit-retrieval": "tsx scripts/team-assets/retrieval-audit.ts",
+    "team-assets:train-ranker": "tsx scripts/team-assets/train-ranker.ts",
+    "team-assets:export-ranker-labels": "tsx scripts/team-assets/export-ranker-labels.ts",
+    "team-assets:oracle": "tsx scripts/team-assets/oracle-tool.ts",
+    "team-assets:counterfactual": "tsx scripts/team-assets/counterfactual-plan.ts",
     "postinstall": "bash scripts/openclaw-after-tool-call-messages.patch.sh 2>/dev/null || true"
   },
   "files": [

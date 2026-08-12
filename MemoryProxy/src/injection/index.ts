@@ -78,6 +78,7 @@ export { TdaiProfileMemoryInjector } from "./injectors/tdai-profile-memory-injec
 export { TdaiToolsInjector } from "./injectors/tdai-tools-injector.js";
 export { KnowledgeToolsInjector } from "./injectors/knowledge-tools-injector.js";
 export { AssetReflectionInjector, renderAssetReflectionBlock } from "./injectors/asset-reflection-injector.js";
+export { TeamAssetsInjector } from "./injectors/team-assets-injector.js";
 
 // CodeBuddy
 export { isCodeBuddyPrompt, parseCodeBuddySystemPrompt } from "./agents/codebuddy/parser.js";
@@ -102,6 +103,7 @@ import { TdaiProfileMemoryInjector } from "./injectors/tdai-profile-memory-injec
 import { TdaiToolsInjector } from "./injectors/tdai-tools-injector.js";
 import { KnowledgeToolsInjector } from "./injectors/knowledge-tools-injector.js";
 import { AssetReflectionInjector } from "./injectors/asset-reflection-injector.js";
+import { TeamAssetsInjector } from "./injectors/team-assets-injector.js";
 import type { ProtocolAdapter } from "./adapters/interface.js";
 import type { AgentProfile } from "./agents/interface.js";
 import { CodeBuddyProfile } from "./agents/codebuddy/profile.js";
@@ -307,6 +309,14 @@ function buildPipelineBundle(config: ProxyConfig): PipelineBundle {
     }
   }
 
+  if (injectors.includes("team-assets")) {
+    registry.register(new TeamAssetsInjector({
+      core: config.coreSkill,
+      tokenBudget: config.injection?.teamAssets?.tokenBudget,
+      maxAssets: config.injection?.teamAssets?.maxAssets,
+    }));
+  }
+
   // ── Asset Reflection (内部效果评估) ─────────────────────────────────────
   // 默认关闭（markerOptIn=false）—— 生产 pod 完全跳过 register，零性能开销。
   // 开启后即使 register，只有请求 URL 带 `/analyse` marker 才真 emit 块。
@@ -326,6 +336,9 @@ function buildPipelineBundle(config: ProxyConfig): PipelineBundle {
     }
     if (registeredIds.has("knowledge-tools-injector")) {
       activeAssetTags.push("knowledge_tools");
+    }
+    if (registeredIds.has("team-assets-injector")) {
+      activeAssetTags.push("team_assets");
     }
     if (activeAssetTags.length > 0) {
       registry.register(new AssetReflectionInjector({ activeAssetTags }));

@@ -1,0 +1,32 @@
+{
+  "schema_version": "topic4-optimized-v4-v5-manifest-v1",
+  "generated_at": "2026-08-08T07:30:00Z",
+  "artifacts": {
+    "v4_database": {
+      "path": "/private/tmp/topic4-public-200-assets-v4-optimized.sqlite",
+      "sha256": "a4f0f0b130a491b9211985d076587728c0a96932ec91bcd80817b5f548114d71",
+      "integrity_check": "ok"
+    },
+    "v5_database": {
+      "path": "/private/tmp/topic4-public-200-assets-v5-optimized.sqlite",
+      "sha256": "e736e07a61117892e1406050420a387c7265110b91d05512db99ccd44468ed67",
+      "integrity_check": "ok"
+    },
+    "structured_result": {
+      "path": "benchmarks/topic4/topic4-pytest-optimization-v4-results.json",
+      "sha256": "e9f2f7f98cbd95bb56ab964f333e14c3b36705d762b740af80b3729be6a68447"
+    },
+    "v4_html_report": {
+      "path": "benchmarks/topic4/topic4-pytest-contribution-v4-optimized-report.html",
+      "sha256": "2dd6104cb32603f8b8540cbef04deeddaf2f26249ff3285615112c946bb02889"
+    },
+    "v4_official_report_sha256": "e3ab757a2776f752a9d7d75f0ae2502adb06e1f7a7013f5b0567508eeebda0e7",
+    "v5_official_report_sha256": "e3ab757a2776f752a9d7d75f0ae2502adb06e1f7a7013f5b0567508eeebda0e7"
+  },
+  "persistent_backup": "/Users/xiaomo/Projects/agent/TencentDB-Agent-Memory-eval-backups/topic4-optimized-v4-v5-20260808",
+  "preserved_prior_backups": [
+    "/Users/xiaomo/Projects/agent/TencentDB-Agent-Memory-eval-backups/frozen50-v2",
+    "/Users/xiaomo/Projects/agent/TencentDB-Agent-Memory-eval-backups/topic4-covered-v2-20260808",
+    "/Users/xiaomo/Projects/agent/TencentDB-Agent-Memory-eval-backups/topic4-provenance-v3-20260808"
+  ]
+}

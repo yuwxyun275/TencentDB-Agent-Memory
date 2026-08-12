@@ -1,0 +1,389 @@
+{
+  "schema_version": "topic4-eval-analysis-v1",
+  "baseline": "no_assets",
+  "modes": {
+    "no_assets": {
+      "mode": "no_assets",
+      "task_counts": {
+        "submitted": 10,
+        "resolved": 5,
+        "unresolved": 3,
+        "empty_patch": 2,
+        "infrastructure_error": 0,
+        "unknown": 0
+      },
+      "success_rates": {
+        "strict_all_submitted": 0.5,
+        "excluding_infrastructure_errors": 0.5,
+        "among_harness_completed": 0.625
+      },
+      "empty_patch_rate": 0.2,
+      "cost": {
+        "total_tokens": 11917806,
+        "mean_total_tokens": 1191780.6,
+        "median_total_tokens": 1157832.0,
+        "total_input_tokens": 11788411,
+        "total_output_tokens": 129395,
+        "mean_tool_calls": 27.8,
+        "mean_duration_ms": 165021.4,
+        "p50_duration_ms": 136458.5,
+        "p95_duration_ms": 316157.3,
+        "total_context_tokens": 0,
+        "mean_context_tokens": 0.0
+      },
+      "asset_evidence": {
+        "selected_occurrences": 0,
+        "used_occurrences": 0,
+        "tasks_with_selected_assets": 0,
+        "tasks_with_used_assets": 0
+      },
+      "paths": {
+        "results": "/tmp/topic4-dev-runs-v3/no_assets/results.jsonl",
+        "official_report": "benchmarks/topic4/codebuddy-deepseek-v4-flash-no_assets.topic4-no-assets-v2.json"
+      }
+    },
+    "full_context": {
+      "mode": "full_context",
+      "task_counts": {
+        "submitted": 10,
+        "resolved": 5,
+        "unresolved": 1,
+        "empty_patch": 4,
+        "infrastructure_error": 0,
+        "unknown": 0
+      },
+      "success_rates": {
+        "strict_all_submitted": 0.5,
+        "excluding_infrastructure_errors": 0.5,
+        "among_harness_completed": 0.8333333333333334
+      },
+      "empty_patch_rate": 0.4,
+      "cost": {
+        "total_tokens": 12114715,
+        "mean_total_tokens": 1211471.5,
+        "median_total_tokens": 1360021.5,
+        "total_input_tokens": 11962067,
+        "total_output_tokens": 152648,
+        "mean_tool_calls": 30.3,
+        "mean_duration_ms": 237936.0,
+        "p50_duration_ms": 190999.5,
+        "p95_duration_ms": 493033.4999999998,
+        "total_context_tokens": 6779,
+        "mean_context_tokens": 677.9
+      },
+      "asset_evidence": {
+        "selected_occurrences": 51,
+        "used_occurrences": 6,
+        "tasks_with_selected_assets": 10,
+        "tasks_with_used_assets": 3
+      },
+      "paths": {
+        "results": "/tmp/topic4-dev-runs-v4/full_context/results.jsonl",
+        "official_report": "benchmarks/topic4/codebuddy-deepseek-v4-flash-full_context.topic4-full-context-v2.json"
+      }
+    },
+    "minimal_context": {
+      "mode": "minimal_context",
+      "task_counts": {
+        "submitted": 10,
+        "resolved": 7,
+        "unresolved": 2,
+        "empty_patch": 1,
+        "infrastructure_error": 0,
+        "unknown": 0
+      },
+      "success_rates": {
+        "strict_all_submitted": 0.7,
+        "excluding_infrastructure_errors": 0.7,
+        "among_harness_completed": 0.7777777777777778
+      },
+      "empty_patch_rate": 0.1,
+      "cost": {
+        "total_tokens": 10888337,
+        "mean_total_tokens": 1088833.7,
+        "median_total_tokens": 1189974.0,
+        "total_input_tokens": 10748328,
+        "total_output_tokens": 140009,
+        "mean_tool_calls": 25.8,
+        "mean_duration_ms": 180853.8,
+        "p50_duration_ms": 168134.5,
+        "p95_duration_ms": 332057.6499999999,
+        "total_context_tokens": 4991,
+        "mean_context_tokens": 499.1
+      },
+      "asset_evidence": {
+        "selected_occurrences": 37,
+        "used_occurrences": 5,
+        "tasks_with_selected_assets": 10,
+        "tasks_with_used_assets": 4
+      },
+      "paths": {
+        "results": "/tmp/topic4-dev-runs-v4/minimal_context/results.jsonl",
+        "official_report": "benchmarks/topic4/codebuddy-deepseek-v4-flash-minimal_context.topic4-minimal-context-v1.json"
+      }
+    },
+    "ablation": {
+      "mode": "ablation",
+      "task_counts": {
+        "submitted": 10,
+        "resolved": 6,
+        "unresolved": 1,
+        "empty_patch": 3,
+        "infrastructure_error": 0,
+        "unknown": 0
+      },
+      "success_rates": {
+        "strict_all_submitted": 0.6,
+        "excluding_infrastructure_errors": 0.6,
+        "among_harness_completed": 0.8571428571428571
+      },
+      "empty_patch_rate": 0.3,
+      "cost": {
+        "total_tokens": 12159850,
+        "mean_total_tokens": 1215985.0,
+        "median_total_tokens": 1053532.0,
+        "total_input_tokens": 12026465,
+        "total_output_tokens": 133385,
+        "mean_tool_calls": 26.6,
+        "mean_duration_ms": 180353.9,
+        "p50_duration_ms": 191266.0,
+        "p95_duration_ms": 320179.2499999998,
+        "total_context_tokens": 3668,
+        "mean_context_tokens": 366.8
+      },
+      "asset_evidence": {
+        "selected_occurrences": 27,
+        "used_occurrences": 4,
+        "tasks_with_selected_assets": 9,
+        "tasks_with_used_assets": 3
+      },
+      "paths": {
+        "results": "/tmp/topic4-dev-runs-v4/ablation/results.jsonl",
+        "official_report": "benchmarks/topic4/codebuddy-deepseek-v4-flash-ablation.topic4-ablation-v1.json"
+      }
+    }
+  },
+  "baseline_comparisons": [
+    {
+      "baseline": "no_assets",
+      "mode": "full_context",
+      "paired_tasks": 10,
+      "token_delta": 196909,
+      "token_delta_rate": 0.01652225250184472,
+      "passes_gained": [
+        "pytest-dev__pytest-7236"
+      ],
+      "passes_lost": [
+        "psf__requests-6028"
+      ],
+      "passes_retained": [
+        "pydata__xarray-3151",
+        "pylint-dev__pylint-7277",
+        "scikit-learn__scikit-learn-25973",
+        "sphinx-doc__sphinx-8721"
+      ],
+      "net_pass_delta": 0,
+      "used_on_gained_tasks": [],
+      "contributed_tasks": [],
+      "attribution_note": "contributed is emitted only against the no-assets baseline and requires a gained pass plus at least one explicitly cited used asset"
+    },
+    {
+      "baseline": "no_assets",
+      "mode": "minimal_context",
+      "paired_tasks": 10,
+      "token_delta": -1029469,
+      "token_delta_rate": -0.08638074826859911,
+      "passes_gained": [
+        "django__django-14404",
+        "pytest-dev__pytest-7236"
+      ],
+      "passes_lost": [],
+      "passes_retained": [
+        "psf__requests-6028",
+        "pydata__xarray-3151",
+        "pylint-dev__pylint-7277",
+        "scikit-learn__scikit-learn-25973",
+        "sphinx-doc__sphinx-8721"
+      ],
+      "net_pass_delta": 2,
+      "used_on_gained_tasks": [
+        "django__django-14404"
+      ],
+      "contributed_tasks": [
+        "django__django-14404"
+      ],
+      "attribution_note": "contributed is emitted only against the no-assets baseline and requires a gained pass plus at least one explicitly cited used asset"
+    },
+    {
+      "baseline": "no_assets",
+      "mode": "ablation",
+      "paired_tasks": 10,
+      "token_delta": 242044,
+      "token_delta_rate": 0.020309442862218096,
+      "passes_gained": [
+        "django__django-14404",
+        "pytest-dev__pytest-7236"
+      ],
+      "passes_lost": [
+        "psf__requests-6028"
+      ],
+      "passes_retained": [
+        "pydata__xarray-3151",
+        "pylint-dev__pylint-7277",
+        "scikit-learn__scikit-learn-25973",
+        "sphinx-doc__sphinx-8721"
+      ],
+      "net_pass_delta": 1,
+      "used_on_gained_tasks": [],
+      "contributed_tasks": [],
+      "attribution_note": "contributed is emitted only against the no-assets baseline and requires a gained pass plus at least one explicitly cited used asset"
+    }
+  ],
+  "all_pairwise_comparisons": [
+    {
+      "baseline": "no_assets",
+      "mode": "full_context",
+      "paired_tasks": 10,
+      "token_delta": 196909,
+      "token_delta_rate": 0.01652225250184472,
+      "passes_gained": [
+        "pytest-dev__pytest-7236"
+      ],
+      "passes_lost": [
+        "psf__requests-6028"
+      ],
+      "passes_retained": [
+        "pydata__xarray-3151",
+        "pylint-dev__pylint-7277",
+        "scikit-learn__scikit-learn-25973",
+        "sphinx-doc__sphinx-8721"
+      ],
+      "net_pass_delta": 0,
+      "used_on_gained_tasks": [],
+      "contributed_tasks": [],
+      "attribution_note": "contributed is emitted only against the no-assets baseline and requires a gained pass plus at least one explicitly cited used asset"
+    },
+    {
+      "baseline": "no_assets",
+      "mode": "minimal_context",
+      "paired_tasks": 10,
+      "token_delta": -1029469,
+      "token_delta_rate": -0.08638074826859911,
+      "passes_gained": [
+        "django__django-14404",
+        "pytest-dev__pytest-7236"
+      ],
+      "passes_lost": [],
+      "passes_retained": [
+        "psf__requests-6028",
+        "pydata__xarray-3151",
+        "pylint-dev__pylint-7277",
+        "scikit-learn__scikit-learn-25973",
+        "sphinx-doc__sphinx-8721"
+      ],
+      "net_pass_delta": 2,
+      "used_on_gained_tasks": [
+        "django__django-14404"
+      ],
+      "contributed_tasks": [
+        "django__django-14404"
+      ],
+      "attribution_note": "contributed is emitted only against the no-assets baseline and requires a gained pass plus at least one explicitly cited used asset"
+    },
+    {
+      "baseline": "no_assets",
+      "mode": "ablation",
+      "paired_tasks": 10,
+      "token_delta": 242044,
+      "token_delta_rate": 0.020309442862218096,
+      "passes_gained": [
+        "django__django-14404",
+        "pytest-dev__pytest-7236"
+      ],
+      "passes_lost": [
+        "psf__requests-6028"
+      ],
+      "passes_retained": [
+        "pydata__xarray-3151",
+        "pylint-dev__pylint-7277",
+        "scikit-learn__scikit-learn-25973",
+        "sphinx-doc__sphinx-8721"
+      ],
+      "net_pass_delta": 1,
+      "used_on_gained_tasks": [],
+      "contributed_tasks": [],
+      "attribution_note": "contributed is emitted only against the no-assets baseline and requires a gained pass plus at least one explicitly cited used asset"
+    },
+    {
+      "baseline": "full_context",
+      "mode": "minimal_context",
+      "paired_tasks": 10,
+      "token_delta": -1226378,
+      "token_delta_rate": -0.10123044578432097,
+      "passes_gained": [
+        "django__django-14404",
+        "psf__requests-6028"
+      ],
+      "passes_lost": [],
+      "passes_retained": [
+        "pydata__xarray-3151",
+        "pylint-dev__pylint-7277",
+        "pytest-dev__pytest-7236",
+        "scikit-learn__scikit-learn-25973",
+        "sphinx-doc__sphinx-8721"
+      ],
+      "net_pass_delta": 2,
+      "used_on_gained_tasks": [
+        "django__django-14404",
+        "psf__requests-6028"
+      ],
+      "contributed_tasks": [],
+      "attribution_note": "contributed is emitted only against the no-assets baseline and requires a gained pass plus at least one explicitly cited used asset"
+    },
+    {
+      "baseline": "full_context",
+      "mode": "ablation",
+      "paired_tasks": 10,
+      "token_delta": 45135,
+      "token_delta_rate": 0.0037256344866552784,
+      "passes_gained": [
+        "django__django-14404"
+      ],
+      "passes_lost": [],
+      "passes_retained": [
+        "pydata__xarray-3151",
+        "pylint-dev__pylint-7277",
+        "pytest-dev__pytest-7236",
+        "scikit-learn__scikit-learn-25973",
+        "sphinx-doc__sphinx-8721"
+      ],
+      "net_pass_delta": 1,
+      "used_on_gained_tasks": [],
+      "contributed_tasks": [],
+      "attribution_note": "contributed is emitted only against the no-assets baseline and requires a gained pass plus at least one explicitly cited used asset"
+    },
+    {
+      "baseline": "minimal_context",
+      "mode": "ablation",
+      "paired_tasks": 10,
+      "token_delta": 1271513,
+      "token_delta_rate": 0.11677752075454681,
+      "passes_gained": [],
+      "passes_lost": [
+        "psf__requests-6028"
+      ],
+      "passes_retained": [
+        "django__django-14404",
+        "pydata__xarray-3151",
+        "pylint-dev__pylint-7277",
+        "pytest-dev__pytest-7236",
+        "scikit-learn__scikit-learn-25973",
+        "sphinx-doc__sphinx-8721"
+      ],
+      "net_pass_delta": -1,
+      "used_on_gained_tasks": [],
+      "contributed_tasks": [],
+      "attribution_note": "contributed is emitted only against the no-assets baseline and requires a gained pass plus at least one explicitly cited used asset"
+    }
+  ]
+}

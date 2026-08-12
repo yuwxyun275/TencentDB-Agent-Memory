@@ -1,0 +1,49 @@
+{
+  "schema_version": "topic4-multirun-assets-v1-summary",
+  "status": "asset_build_and_dev_diagnostic_complete",
+  "full_coding_agent_experiment_executed": false,
+  "source_selection": {
+    "source_trajectories": 200,
+    "resolved_sources": 139,
+    "source_target_instance_overlap": 0,
+    "target_tasks": 60,
+    "target_ids_sha256": "b9d88a6147a07d46187c505e84a4b2c97c2ec59729f9498a333ef5b4fd9923a2"
+  },
+  "extraction": {
+    "model": "deepseek-v4-flash",
+    "processed_trajectories": 200,
+    "terminal_failures": 0,
+    "provider_calls": 203,
+    "input_tokens": 1173509,
+    "output_tokens": 274615,
+    "total_tokens": 1448124
+  },
+  "asset_database": {
+    "asset_count": 739,
+    "source_count_with_assets": 187,
+    "source_count_without_assets": 13,
+    "evidence_states": {
+      "candidate": 63,
+      "source_verified": 512,
+      "test_validated": 164
+    },
+    "integrity_check": "ok",
+    "sha256": "1eff493dd622f67593aadbb8a82fd7e185f8bc16bcf3a1340c60c6b5ae9bd31c"
+  },
+  "development_diagnostic": {
+    "tasks": 10,
+    "recalled_occurrences": 7390,
+    "hard_gate_eligible": 567,
+    "static_gate_eligible": 11,
+    "reranker_judged": 11,
+    "reranker_relevant": 1,
+    "reranker_actionable": 1,
+    "selected": 1,
+    "tasks_with_context": 1,
+    "selected_task": "pytest-dev__pytest-7236",
+    "selected_asset_kind": "test_strategy",
+    "selected_asset_estimated_tokens": 188,
+    "reranker_tokens": 9359
+  },
+  "persistent_backup": "/Users/xiaomo/Projects/agent/TencentDB-Agent-Memory-eval-backups/topic4-multirun-assets-v1-20260808"
+}

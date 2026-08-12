@@ -1,0 +1,83 @@
+{
+  "schema_version": "topic4-optimization-v4-results-v1",
+  "protocol": "single-task leakage-controlled diagnostic",
+  "instance_id": "pytest-dev__pytest-7236",
+  "provider": {
+    "model": "custom-local:deepseek-v4-flash",
+    "host": "api.deepseek.com",
+    "api_key_fingerprint": "d30bc2b0fdf4",
+    "shared_codebuddy_quota_used": false
+  },
+  "asset": {
+    "asset_id": "mem-9ab0a5e5-0d1b-4b3c-8375-5cf8467a7717",
+    "source_instance_id": "pytest-dev__pytest-10081",
+    "target_source_overlap": false,
+    "kind": "test_strategy",
+    "injected_context_tokens": 162
+  },
+  "runs": {
+    "no_assets_baseline": {
+      "eval_run_id": "f6699ed0-e678-49d0-9641-7659fbbc4e6c",
+      "official_resolved": false,
+      "empty_patch": true,
+      "total_tokens": 973071,
+      "tool_calls": 30,
+      "duration_ms": 98014
+    },
+    "original_success_v1": {
+      "eval_run_id": "7ebad150-f87f-47a5-ae6a-ead8382eb6b3",
+      "official_resolved": true,
+      "total_tokens": 2133055,
+      "tool_calls": 53,
+      "duration_ms": 352241,
+      "attribution": "explicit_citation"
+    },
+    "optimized_v4": {
+      "eval_run_id": "d71dfa4e-76c4-4e1b-9124-0153b5fd162e",
+      "official_resolved": true,
+      "agent_result_kind": "budget_exhausted_after_patch",
+      "total_tokens": 1097915,
+      "tool_calls": 29,
+      "duration_ms": 145720,
+      "attribution": "observed_action_match",
+      "lifecycle": {
+        "selected": 1,
+        "injected": 1,
+        "used": 1,
+        "validated": 1,
+        "contributed": 1
+      }
+    },
+    "independent_repeat_v5": {
+      "eval_run_id": "57e2079e-85be-4695-b70d-9f2f913a0057",
+      "official_resolved": true,
+      "agent_result_kind": "success",
+      "total_tokens": 1369550,
+      "tool_calls": 38,
+      "duration_ms": 280713,
+      "attribution": "observed_action_match",
+      "lifecycle": {
+        "selected": 1,
+        "injected": 1,
+        "used": 1,
+        "validated": 1,
+        "contributed": 1
+      }
+    }
+  },
+  "optimized_v4_vs_original_success_v1": {
+    "token_reduction": 0.48528518955207434,
+    "tool_call_reduction": 0.4528301886792453,
+    "duration_reduction": 0.5863059666535129
+  },
+  "claims": {
+    "same_task_success_cost_reduced": true,
+    "aggregate_success_or_token_improvement_claimed": false,
+    "notes": [
+      "Both optimized runs passed the independent official SWE-bench harness.",
+      "The no-assets run failed, so its lower token count is not a successful-task cost baseline.",
+      "The diagnostic sample size is one and cannot support an aggregate benchmark claim."
+    ]
+  },
+  "persistent_backup": "/Users/xiaomo/Projects/agent/TencentDB-Agent-Memory-eval-backups/topic4-optimized-v4-v5-20260808"
+}

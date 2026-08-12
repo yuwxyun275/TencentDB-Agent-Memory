@@ -540,6 +540,11 @@ export interface InjectionConfig {
   assetReflection?: {
     markerOptIn: boolean;
   };
+  /** AI Coding team asset retrieval and budget controls. */
+  teamAssets?: {
+    tokenBudget: number;
+    maxAssets: number;
+  };
 }
 
 /**
@@ -743,6 +748,10 @@ export interface RawYamlConfig {
     externalGatewayUrl?: string;
     assetReflection?: {
       markerOptIn?: boolean;
+    };
+    teamAssets?: {
+      tokenBudget?: number;
+      maxAssets?: number;
     };
   };
   extraction?: {

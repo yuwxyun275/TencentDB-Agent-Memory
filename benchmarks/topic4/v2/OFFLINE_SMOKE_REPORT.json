@@ -1,0 +1,49 @@
+{
+  "schema_version": "topic4-v2-offline-smoke-v1",
+  "date": "2026-08-09",
+  "api_calls": 0,
+  "tests": {
+    "passed": 34,
+    "failed": 0,
+    "wall_seconds": 0.28
+  },
+  "oracle_template": {
+    "tasks": 10,
+    "candidates_per_task": 12,
+    "wall_seconds": 1.61
+  },
+  "ranker_feedback_export": {
+    "ledger_events_scanned": 122493,
+    "rows": 662,
+    "query_groups": 1,
+    "wall_seconds": 5.13,
+    "generalization_claim_allowed": false
+  },
+  "ranker_training": {
+    "rows": 662,
+    "pairs": 661,
+    "epochs": 250,
+    "wall_seconds": 0.24,
+    "validation_queries": 0,
+    "validation_pairwise_accuracy": null
+  },
+  "counterfactual_plan": {
+    "source_tasks": 50,
+    "planned_runs": 2,
+    "wall_seconds": 0.19
+  },
+  "adaptive_context_preflight": {
+    "tasks": 10,
+    "wall_seconds": 4.54,
+    "tasks_with_context": 4,
+    "selected_assets": 6,
+    "context_tokens": 1089,
+    "confidence_tiers": {
+      "none": 6,
+      "low": 1,
+      "medium": 3,
+      "high": 0
+    },
+    "caveat": "The smoke ranker has one training query and is not eligible for a performance claim."
+  }
+}

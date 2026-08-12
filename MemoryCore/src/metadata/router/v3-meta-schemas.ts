@@ -344,6 +344,35 @@ export const assetListAccessibleSchema = userIdOrKeyFields
   .merge(paginationInputSchema)
   .refine(requireUserIdOrKey, userIdOrKeyRefine);
 
+// ── Team asset context (AI Coding Topic 4) ──
+export const teamAssetContextSchema = z.object({
+  task_id: nonEmpty,
+  team_id: nonEmpty,
+  query: z.string().min(1).max(20_000),
+  repository: z.string().max(500).optional(),
+  product_id: z.string().max(500).optional(),
+  organization_id: z.string().max(500).optional(),
+  branch: z.string().max(300).optional(),
+  version: z.string().max(300).optional(),
+  paths: z.array(z.string().min(1).max(1000)).max(100).optional(),
+  token_budget: z.number().int().min(64).max(32_000).default(1_200),
+  max_assets: z.number().int().min(1).max(20).default(6),
+  agent_id: z.string().optional(),
+});
+
+export const teamAssetEventAppendSchema = z.object({
+  asset_id: nonEmpty,
+  task_id: nonEmpty,
+  event_type: z.enum(["recalled", "selected", "injected", "used", "validated", "contributed", "corrected"]),
+  actor_type: z.enum(["system", "agent", "user", "validator"]).default("system"),
+  actor_id: nonEmpty,
+  trace_id: z.string().optional(),
+  relevance_score: z.number().min(0).max(1).optional(),
+  selection_score: z.number().min(0).max(100).optional(),
+  token_cost: z.number().int().min(0).optional(),
+  detail_json: z.string().default("{}"),
+});
+
 /** internal list-by-instance：user_ids 去重；不传或空数组 → undefined（不过滤）。 */
 const optionalUserIdsFilter = z
   .array(nonEmpty)
@@ -421,6 +450,8 @@ export const V3_SCHEMAS = {
   "/v3/meta/asset/list": assetListSchema,
   "/v3/meta/asset/list-accessible": assetListAccessibleSchema,
   "/v3/meta/asset/touch-usage": assetTouchUsageSchema,
+  "/v3/meta/team-assets/context": teamAssetContextSchema,
+  "/v3/meta/team-assets/event/append": teamAssetEventAppendSchema,
   "/v3/meta/agent-fixed-asset/set": fixedAssetSetSchema,
   "/v3/meta/agent-fixed-asset/list": fixedAssetListSchema,
   "/v3/meta/agent-fixed-asset/list-with-detail": fixedAssetListWithDetailSchema,

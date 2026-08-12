@@ -33,6 +33,39 @@ export type AssetStatus =
 
 export type InjectionMode = "direct" | "summary" | "tool" | "reference";
 
+/** Team asset semantic category. This is intentionally separate from AssetType (physical carrier). */
+export type TeamAssetKind =
+  | "project_convention"
+  | "historical_solution"
+  | "failure_pattern"
+  | "code_knowledge"
+  | "product_knowledge"
+  | "test_strategy"
+  | "skill"
+  | "workflow";
+
+export type AssetSourceKind = "session" | "code" | "document" | "product" | "commit" | "test" | "other";
+export type AssetEvidenceState =
+  | "candidate"
+  | "source_verified"
+  | "test_validated"
+  | "reviewed"
+  | "authoritative"
+  | "corrected"
+  | "deprecated";
+export type AssetLifecycleEventType =
+  | "recalled"
+  | "selected"
+  | "injected"
+  | "used"
+  | "validated"
+  | "contributed"
+  | "corrected";
+export type AssetActionType = "decision" | "code_change" | "tool_call" | "test" | "risk_check";
+export type AssetValidationStatus = "pending" | "passed" | "failed" | "unverified";
+export type AssetEvalMode = "no_assets" | "repository_full_context" | "full_context" | "minimal_context" | "ablation" | "oracle";
+export type AssetEvalStatus = "running" | "completed" | "passed" | "failed" | "cancelled";
+
 /** 权限动作（6 类）。 */
 export type Permission =
   | "read"
@@ -189,6 +222,107 @@ export interface AssetEntity {
   created_at: string;
   updated_at: string;
   metadata_json: string;
+}
+
+/** Immutable provenance record for an asset. One asset may have many sources. */
+export interface AssetSourceEntity {
+  source_id: string;
+  asset_id: string;
+  source_kind: AssetSourceKind;
+  source_uri: string;
+  source_span?: string | null;
+  content_hash: string;
+  observed_version?: string | null;
+  captured_at: string;
+  metadata_json: string;
+  created_at: string;
+}
+
+/** Immutable asset content revision. */
+export interface AssetRevisionEntity {
+  revision_id: string;
+  asset_id: string;
+  revision: number;
+  asset_kind: TeamAssetKind;
+  claim: string;
+  applicability_json: string;
+  evidence_summary?: string | null;
+  extraction_score_json: string;
+  evidence_state: AssetEvidenceState;
+  content_hash: string;
+  created_by: string;
+  metadata_json: string;
+  created_at: string;
+}
+
+/** Model-versioned vector for one immutable asset revision's mechanism signature. */
+export interface AssetMechanismEmbeddingEntity {
+  embedding_id: string;
+  asset_id: string;
+  revision_id: string;
+  provider: string;
+  model: string;
+  dimensions: number;
+  prompt_version: string;
+  input_hash: string;
+  /** Little-endian Float32 bytes encoded as base64 for portable SQLite/Mongo storage. */
+  vector_base64: string;
+  metadata_json: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Append-only recalled -> contributed lifecycle event. */
+export interface AssetEventEntity {
+  event_id: string;
+  asset_id: string;
+  task_id?: string | null;
+  event_type: AssetLifecycleEventType;
+  actor_type: "system" | "agent" | "user" | "validator";
+  actor_id: string;
+  trace_id?: string | null;
+  relevance_score?: number | null;
+  selection_score?: number | null;
+  token_cost?: number | null;
+  detail_json: string;
+  created_at: string;
+}
+
+/** Evidence link from an asset to a concrete decision, change, tool call, or test. */
+export interface AssetActionLinkEntity {
+  link_id: string;
+  asset_id: string;
+  task_id: string;
+  event_id?: string | null;
+  action_type: AssetActionType;
+  action_ref: string;
+  description: string;
+  evidence_ref?: string | null;
+  validation_status: AssetValidationStatus;
+  metadata_json: string;
+  created_at: string;
+}
+
+/** A/B or ablation evaluation run. Metrics are facts, not an LLM confidence score. */
+export interface AssetEvalRunEntity {
+  eval_run_id: string;
+  task_id: string;
+  asset_id?: string | null;
+  mode: AssetEvalMode;
+  status: AssetEvalStatus;
+  task_success?: boolean | null;
+  input_tokens: number;
+  output_tokens: number;
+  total_tokens: number;
+  tool_calls: number;
+  retries: number;
+  duration_ms?: number | null;
+  baseline_run_id?: string | null;
+  result_ref?: string | null;
+  delta_json: string;
+  metadata_json: string;
+  created_at: string;
+  completed_at?: string | null;
 }
 
 export interface FixedAssetBindingEntity {
@@ -410,6 +544,122 @@ export interface CreateAssetInput {
   expires_at?: string | null;
   content_ref?: string | null;
   metadata_json?: string;
+}
+
+export interface AddAssetSourceInput {
+  source_id?: string;
+  asset_id: string;
+  source_kind: AssetSourceKind;
+  source_uri: string;
+  source_span?: string | null;
+  content_hash: string;
+  observed_version?: string | null;
+  captured_at?: string;
+  metadata_json?: string;
+}
+
+export interface CreateAssetRevisionInput {
+  revision_id?: string;
+  asset_id: string;
+  revision?: number;
+  asset_kind: TeamAssetKind;
+  claim: string;
+  applicability_json?: string;
+  evidence_summary?: string | null;
+  extraction_score_json?: string;
+  evidence_state?: AssetEvidenceState;
+  content_hash: string;
+  created_by: string;
+  metadata_json?: string;
+}
+
+export interface UpsertAssetMechanismEmbeddingInput {
+  embedding_id?: string;
+  asset_id: string;
+  revision_id: string;
+  provider: string;
+  model: string;
+  dimensions: number;
+  prompt_version: string;
+  input_hash: string;
+  vector_base64: string;
+  metadata_json?: string;
+}
+
+export interface AppendAssetEventInput {
+  event_id?: string;
+  asset_id: string;
+  task_id?: string | null;
+  event_type: AssetLifecycleEventType;
+  actor_type?: AssetEventEntity["actor_type"];
+  actor_id: string;
+  trace_id?: string | null;
+  relevance_score?: number | null;
+  selection_score?: number | null;
+  token_cost?: number | null;
+  detail_json?: string;
+  created_at?: string;
+}
+
+export interface CreateAssetActionLinkInput {
+  link_id?: string;
+  asset_id: string;
+  task_id: string;
+  event_id?: string | null;
+  action_type: AssetActionType;
+  action_ref: string;
+  description: string;
+  evidence_ref?: string | null;
+  validation_status?: AssetValidationStatus;
+  metadata_json?: string;
+}
+
+export interface CreateAssetEvalRunInput {
+  eval_run_id?: string;
+  task_id: string;
+  asset_id?: string | null;
+  mode: AssetEvalMode;
+  status?: AssetEvalStatus;
+  task_success?: boolean | null;
+  input_tokens?: number;
+  output_tokens?: number;
+  total_tokens?: number;
+  tool_calls?: number;
+  retries?: number;
+  duration_ms?: number | null;
+  baseline_run_id?: string | null;
+  result_ref?: string | null;
+  delta_json?: string;
+  metadata_json?: string;
+  completed_at?: string | null;
+}
+
+export interface AssetEventFilter {
+  asset_id?: string;
+  task_id?: string;
+  event_type?: AssetLifecycleEventType;
+}
+
+export interface AssetActionLinkFilter {
+  asset_id?: string;
+  task_id?: string;
+  validation_status?: AssetValidationStatus;
+}
+
+export interface AssetEvalRunFilter {
+  task_id?: string;
+  asset_id?: string;
+  mode?: AssetEvalMode;
+  status?: AssetEvalStatus;
+}
+
+export interface AssetMechanismEmbeddingFilter {
+  asset_id?: string;
+  revision_id?: string;
+  provider?: string;
+  model?: string;
+  dimensions?: number;
+  prompt_version?: string;
 }
 
 export interface FixedAssetBindingInput {

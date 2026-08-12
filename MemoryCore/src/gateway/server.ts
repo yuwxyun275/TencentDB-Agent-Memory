@@ -851,6 +851,15 @@ export class TdaiGateway {
         if (!this.checkAuthForV2(req, res)) return;
         const handledV3 = await handleV3MetaRoute(req, res, pathname, method, parseJsonBody, sendJson, {
           getMetadataService: (instanceId) => this.ensureMetadataService(instanceId),
+          getEmbedding: async (instanceId) => {
+            if (this.storePool && this.configProvider) {
+              const vdbConfig = this.storePool["mode"] === "tcvdb"
+                ? await this.configProvider.resolveVdb(instanceId)
+                : null;
+              return (await this.storePool.getStore(instanceId, vdbConfig)).embedding;
+            }
+            return this.core.getEmbeddingService();
+          },
           logger: this.logger,
         });
         if (handledV3) return;

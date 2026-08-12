@@ -1,0 +1,49 @@
+{
+  "schema_version": "topic4-formal-run-audit-v1",
+  "protocol": "topic4-frozen50-multirun-v2",
+  "status": "complete",
+  "model_stage": {
+    "task_runs": 150,
+    "model": "custom-local:deepseek-v4-flash",
+    "provider_host": "api.deepseek.com",
+    "api_key_fingerprint": "d30bc2b0fdf4",
+    "provider_attempts": 150,
+    "retried_tasks": 0,
+    "total_tokens": 197978391
+  },
+  "frozen_inputs": {
+    "tasks": 50,
+    "tasks_sha256": "c1d7f0cd8777cb2ef33c3bc2f134c2ec8ac82168d220a8dd3578a4dee8ede309",
+    "source_histories": 200,
+    "compiled_assets": 739,
+    "asset_db_sha256": "1eff493dd622f67593aadbb8a82fd7e185f8bc16bcf3a1340c60c6b5ae9bd31c",
+    "workspace_manifest_sha256": "bf342fee8e36ecd9ce15cdde245faf1d3e01b6498b6bf5c939ed8f1a4416f81e"
+  },
+  "official_harness": {
+    "judge": "SWE-bench official Docker Harness",
+    "submitted_per_mode": 50,
+    "completed_per_mode": 47,
+    "empty_patch_per_mode": 3,
+    "errors_per_mode": 0,
+    "recovery_batches": 20,
+    "recovery_remaining": 0,
+    "note": "Docker Desktop is arm64. Required instance images were pulled explicitly as linux/amd64, tagged with the Harness-local name, evaluated, and cleaned in recoverable batches. Partial failed attempts are retained only as infrastructure audit logs and are excluded from final metrics."
+  },
+  "results": {
+    "no_assets": {"resolved": 32, "submitted": 50, "total_tokens": 51438061},
+    "full_context": {"resolved": 33, "submitted": 50, "total_tokens": 90499131},
+    "minimal_context": {"resolved": 33, "submitted": 50, "total_tokens": 56041199}
+  },
+  "artifact_sha256": {
+    "no_assets_official": "566cb16dd453d277a398e676eae34fd2f3519cd4be4bf7e70a336eea71235b0c",
+    "full_context_official": "c3385988c71b87b93c1ffe7c4eacc39bd4e5f9aff8ff554b19889621feac1737",
+    "minimal_context_official": "2604c0cc08503ac1877b8a62c10f0abc21a0452db3f047d2e3345ea7046a22b9",
+    "analysis": "cad1c14bad0b2b53ab4cf233b91800fd764748808199b9e376560cf22684332f",
+    "html_report": "b5030b08b7fac059b8e7967a3a4f1854495c017bf834ccd104308ed88a5f3867"
+  },
+  "interpretation": {
+    "strongest_result": "Minimal context matched full-context completion at 33/50 while using 38.08% fewer total tokens.",
+    "success_rate_caveat": "Minimal context improved by one net pass versus no assets, but McNemar exact p=1.0 and no gained task had explicit asset-use evidence; the gain is not attributable to assets.",
+    "cost_caveat": "No currency estimate is asserted because account billing and cache pricing were not independently reconciled."
+  }
+}

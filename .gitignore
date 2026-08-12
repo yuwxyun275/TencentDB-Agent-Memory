@@ -71,6 +71,17 @@ deploy/global-images/.memory-core-config/
 # Eval scripts output
 scripts/eval-report.json
 
+# Topic 4 public benchmark downloads and run artifacts
+benchmarks/topic4/data/raw/
+benchmarks/topic4/data/prepared/
+benchmarks/topic4/runs/
+benchmarks/topic4/.venv/
+benchmarks/topic4/logs/
+benchmarks/topic4/__pycache__/
+
+# Topic 4 generated Train snapshot (125 MB; reproduce from the pinned manifest)
+MemoryCore/benchmarks/topic4/train-assets-1000-v1/source-1000.jsonl
+
 # OS files
 .DS_Store
 

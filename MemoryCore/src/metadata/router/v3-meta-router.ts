@@ -43,30 +43,43 @@ import {
   runWithApiRequestContext,
 } from "../../api-trace/index.js";
 import { requireEntity, EntityType } from "./entity-ref-validator.js";
+import { TeamAssetContextService } from "../../team-assets/service.js";
+import { QwenAssetRelevanceRanker } from "../../team-assets/qwen-reranker.js";
+import { OpenAICompatibleAssetReranker } from "../../team-assets/llm-reranker.js";
+import type { EmbeddingService } from "../../core/store/embedding.js";
 
 export const V3_PREFIX = "/v3/meta";
 const TAG = "[META-V3]";
 
 export interface V3MetaRouterDeps {
   getMetadataService: (instanceId: string) => MetadataService | undefined | Promise<MetadataService | undefined>;
+  getEmbedding?: (instanceId: string) => EmbeddingService | undefined | Promise<EmbeddingService | undefined>;
   logger: Logger;
 }
 
 type Ctx = V3AuthContext;
-type BizFn<T> = (data: T, ctx: Ctx, svc: MetadataService) => Promise<unknown>;
+type BizFn<T> = (
+  data: T,
+  ctx: Ctx,
+  svc: MetadataService,
+  deps: V3MetaRouterDeps,
+  instanceId: string,
+) => Promise<unknown>;
 type Handler = (
   body: unknown,
   ctx: Ctx,
   svc: MetadataService,
   requestId: string,
+  deps: V3MetaRouterDeps,
+  instanceId: string,
 ) => Promise<ApiResponseEnvelope>;
 
 /** schema 校验 + 业务调用 + 成功封装；业务异常交由 dispatch 统一处理。 */
 function bind<S2 extends ZodType>(schema: S2, fn: BizFn<S2["_output"]>): Handler {
-  return async (body, ctx, svc, requestId) => {
+  return async (body, ctx, svc, requestId, deps, instanceId) => {
     const parsed = schema.safeParse(body);
     if (!parsed.success) return errorEnvelope(400, formatZodError(parsed.error), requestId);
-    const data = await fn(parsed.data as S2["_output"], ctx, svc);
+    const data = await fn(parsed.data as S2["_output"], ctx, svc, deps, instanceId);
     return successEnvelope(data, requestId);
   };
 }
@@ -254,6 +267,57 @@ const routeTable: Record<string, Handler> = {
     return OK;
   }),
 
+  // Team asset context: permission is evaluated before ranking, so unauthorized
+  // assets never enter candidate scores or the response body.
+  [`${V3_PREFIX}/team-assets/context`]: bind(S.teamAssetContextSchema, async (d, c, s, deps, instanceId) => {
+    const relevanceRankerApiKey = process.env.TEAM_ASSET_RERANKER_API_KEY ?? process.env.SILICONFLOW_API_KEY;
+    const semanticJudgeApiKey = process.env.TEAM_ASSET_JUDGE_API_KEY ?? process.env.DEEPSEEK_API_KEY;
+    const contextService = new TeamAssetContextService(s.rawStore, {
+      embedding: await Promise.resolve(deps.getEmbedding?.(instanceId)),
+      relevanceRanker: relevanceRankerApiKey
+        ? new QwenAssetRelevanceRanker({
+          baseUrl: process.env.TEAM_ASSET_RERANKER_BASE_URL ?? "https://api.siliconflow.cn/v1",
+          apiKey: relevanceRankerApiKey,
+          model: process.env.TEAM_ASSET_RERANKER_MODEL ?? "Qwen/Qwen3-Reranker-8B",
+        })
+        : undefined,
+      relevanceRankerTopN: 20,
+      relevanceRankerMinimumScore: 0,
+      reranker: semanticJudgeApiKey
+        ? new OpenAICompatibleAssetReranker({
+          baseUrl: process.env.TEAM_ASSET_JUDGE_BASE_URL ?? "https://api.deepseek.com/v1",
+          apiKey: semanticJudgeApiKey,
+          model: process.env.TEAM_ASSET_JUDGE_MODEL ?? "deepseek-chat",
+        })
+        : undefined,
+      rerankerCandidateLimit: 20,
+      canUseAsset: async (assetId) => (await s.checkAssetPermission({
+        user_id: c.userId,
+        asset_id: assetId,
+        action: "read",
+        agent_id: d.agent_id,
+      })).allowed,
+    });
+    return contextService.buildForTask({
+      taskId: d.task_id,
+      teamId: d.team_id,
+      query: d.query,
+      repository: d.repository,
+      productId: d.product_id,
+      organizationId: d.organization_id,
+      branch: d.branch,
+      version: d.version,
+      paths: d.paths,
+      tokenBudget: d.token_budget,
+      maxAssets: d.max_assets,
+    }, c.userId ?? "context-engine");
+  }),
+  [`${V3_PREFIX}/team-assets/event/append`]: bind(S.teamAssetEventAppendSchema, async (d, c, s) => {
+    const permission = await s.checkAssetPermission({ user_id: c.userId, asset_id: d.asset_id, action: "read" });
+    if (!permission.allowed) throw new MetadataError("permission_denied", permission.reason);
+    return s.rawStore.appendAssetEvent(d);
+  }),
+
   // AgentFixedAsset
   [`${V3_PREFIX}/agent-fixed-asset/set`]: bind(S.fixedAssetSetSchema, async (d, c, s) => {
     await s.setAgentFixedAssetsForCaller(d.agent_id, d.bindings, c);
@@ -431,7 +495,7 @@ export async function handleV3MetaRoute(
       async () => {
         logMetaApiEntry(traceCtx, body);
         deps.logger.debug?.(`${TAG} ${pathname} instance=${instanceId} user=${ctx.userId ?? "(admin)"}`);
-        const envelope = await handler(body, ctx, svc, requestId);
+        const envelope = await handler(body, ctx, svc, requestId, deps, instanceId);
         const httpStatus = envelope.code === 0 ? 200 : envelope.code >= 400 && envelope.code < 600 ? envelope.code : 200;
         logMetaApiResponse(traceCtx, envelope, httpStatus);
         sendJson(res, httpStatus, envelope);

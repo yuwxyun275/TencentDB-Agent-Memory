@@ -1,0 +1,69 @@
+{
+  "schema_version": "topic4-covered-v2-manifest-v1",
+  "protocol": "topic4-public-eval-v3",
+  "generated_at": "2026-08-08T06:54:00Z",
+  "provider": {
+    "model": "custom-local:deepseek-v4-flash",
+    "host": "api.deepseek.com",
+    "api_key_fingerprint": "d30bc2b0fdf4",
+    "shared_codebuddy_quota_used": false
+  },
+  "asset_corpus": {
+    "public_source_trajectories": 200,
+    "source_target_instance_overlap": 0,
+    "assets": 662,
+    "evidence_states": {
+      "candidate": 141,
+      "source_verified": 449,
+      "test_validated": 72
+    },
+    "extraction_usage": {
+      "calls": 201,
+      "input_tokens": 1205274,
+      "output_tokens": 235920,
+      "total_tokens": 1441194
+    }
+  },
+  "context_screen": {
+    "public_tasks": 100,
+    "provider_clean_tasks": 100,
+    "selected_tasks": 1,
+    "abstained_tasks": 99,
+    "reranker_tokens": 88040,
+    "selected_instance_id": "pytest-dev__pytest-7236",
+    "selected_asset_id": "mem-9ab0a5e5-0d1b-4b3c-8375-5cf8467a7717",
+    "gold_patch_used": false,
+    "test_patch_used": false
+  },
+  "paired_contribution_run": {
+    "instance_id": "pytest-dev__pytest-7236",
+    "no_assets": {
+      "official_resolved": false,
+      "empty_patch": true,
+      "total_tokens": 973071,
+      "tool_calls": 30,
+      "context_tokens": 0
+    },
+    "minimal_context": {
+      "official_resolved": true,
+      "total_tokens": 2133055,
+      "agent_tokens": 2131606,
+      "reranker_tokens": 1449,
+      "tool_calls": 53,
+      "context_tokens": 170,
+      "selected_assets": 1,
+      "used_assets": 1,
+      "validated_assets": 1,
+      "contributed_assets": 1
+    },
+    "aggregate_token_reduction_claimed": false
+  },
+  "independent_minimal_repetition": {
+    "official_resolved": true,
+    "total_tokens": 3416911,
+    "tool_calls": 84,
+    "explicit_asset_citation": false,
+    "counted_as_contributed": false
+  },
+  "persistent_backup": "/Users/xiaomo/Projects/agent/TencentDB-Agent-Memory-eval-backups/topic4-covered-v2-20260808"
+}

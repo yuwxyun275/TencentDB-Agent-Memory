@@ -74,6 +74,35 @@ database.meta_participation_logs.createIndex(
 database.meta_assets.createIndex({ asset_id: 1 }, { unique: true });
 database.meta_assets.createIndex({ team_id: 1, status: 1, created_at: -1 });
 
+// ── Team asset evidence ledger (Topic 4) ──
+database.meta_asset_sources.createIndex({ source_id: 1 }, { unique: true });
+database.meta_asset_sources.createIndex(
+  { asset_id: 1, source_kind: 1, source_uri: 1, source_span: 1 },
+  { unique: true },
+);
+database.meta_asset_sources.createIndex({ asset_id: 1, created_at: -1 });
+database.meta_asset_revisions.createIndex({ revision_id: 1 }, { unique: true });
+database.meta_asset_revisions.createIndex({ asset_id: 1, revision: -1 }, { unique: true });
+database.meta_asset_revisions.createIndex({ asset_kind: 1, evidence_state: 1, created_at: -1 });
+database.meta_asset_mechanism_embeddings.createIndex({ embedding_id: 1 }, { unique: true });
+database.meta_asset_mechanism_embeddings.createIndex(
+  { asset_id: 1, revision_id: 1, provider: 1, model: 1, dimensions: 1, prompt_version: 1 },
+  { unique: true },
+);
+database.meta_asset_mechanism_embeddings.createIndex(
+  { provider: 1, model: 1, dimensions: 1, prompt_version: 1, updated_at: -1 },
+);
+database.meta_asset_mechanism_embeddings.createIndex({ asset_id: 1, revision_id: 1 });
+database.meta_asset_events.createIndex({ event_id: 1 }, { unique: true });
+database.meta_asset_events.createIndex({ asset_id: 1, created_at: -1 });
+database.meta_asset_events.createIndex({ task_id: 1, event_type: 1, created_at: -1 });
+database.meta_asset_action_links.createIndex({ link_id: 1 }, { unique: true });
+database.meta_asset_action_links.createIndex({ asset_id: 1, created_at: -1 });
+database.meta_asset_action_links.createIndex({ task_id: 1, created_at: -1 });
+database.meta_asset_eval_runs.createIndex({ eval_run_id: 1 }, { unique: true });
+database.meta_asset_eval_runs.createIndex({ task_id: 1, mode: 1, created_at: -1 });
+database.meta_asset_eval_runs.createIndex({ asset_id: 1, created_at: -1 });
+
 // ── meta_agent_fixed_assets ──
 database.meta_agent_fixed_assets.createIndex({ agent_id: 1, asset_id: 1 }, { unique: true });
 database.meta_agent_fixed_assets.createIndex({ agent_id: 1, priority: -1, created_at: -1 });

@@ -1,0 +1,219 @@
+{
+  "schema_version": "topic4-eval-analysis-v2",
+  "baseline": "no_assets",
+  "experiment_totals": {
+    "task_runs": 2,
+    "total_tokens": 3106126,
+    "estimated_model_cost_cny": null,
+    "model_stage_first_started_at": "2026-08-08T06:16:27.142Z",
+    "model_stage_last_completed_at": "2026-08-08T06:24:59.920Z"
+  },
+  "modes": {
+    "no_assets": {
+      "mode": "no_assets",
+      "task_counts": {
+        "submitted": 1,
+        "resolved": 0,
+        "unresolved": 0,
+        "empty_patch": 1,
+        "infrastructure_error": 0,
+        "runner_infrastructure_error": 0,
+        "unknown": 0
+      },
+      "success_rates": {
+        "strict_all_submitted": 0.0,
+        "strict_all_submitted_wilson_95_ci": [
+          0.0,
+          0.7934506856227626
+        ],
+        "excluding_infrastructure_errors": 0.0,
+        "among_harness_completed": null
+      },
+      "empty_patch_rate": 1.0,
+      "cost": {
+        "total_tokens": 973071,
+        "mean_total_tokens": 973071.0,
+        "median_total_tokens": 973071.0,
+        "total_input_tokens": 963275,
+        "total_output_tokens": 9796,
+        "mean_tool_calls": 30.0,
+        "mean_duration_ms": 98014.0,
+        "p50_duration_ms": 98014.0,
+        "p95_duration_ms": 98014.0,
+        "total_context_tokens": 0,
+        "mean_context_tokens": 0.0
+      },
+      "asset_evidence": {
+        "selected_occurrences": 0,
+        "used_occurrences": 0,
+        "tasks_with_selected_assets": 0,
+        "tasks_with_used_assets": 0
+      },
+      "model_usage": {
+        "parsed_runs": 1,
+        "models": [
+          "custom-local:deepseek-v4-flash"
+        ],
+        "api_key_sources": [
+          "copilot.tencent.com"
+        ],
+        "api_key_sources_note": "CodeBuddy init metadata is informational only; provider-audit.json is the enforced source of truth.",
+        "provider_audit": {
+          "modelArgument": "custom-local:deepseek-v4-flash",
+          "customModelId": "deepseek-v4-flash",
+          "provider": "deepseek",
+          "baseUrl": "https://api.deepseek.com/v1",
+          "host": "api.deepseek.com",
+          "apiKeyConfigured": true,
+          "apiKeyFingerprint": "d30bc2b0fdf4",
+          "configPath": "/Users/xiaomo/.codebuddy/models.json",
+          "verifiedAt": "2026-08-08T06:16:25.938Z"
+        },
+        "cache_hit_tokens": 924800,
+        "cache_miss_tokens": 38475,
+        "output_tokens": 9796,
+        "first_started_at": "2026-08-08T06:16:27.142Z",
+        "last_completed_at": "2026-08-08T06:18:03.926Z",
+        "wall_clock_seconds": 96.784
+      },
+      "paths": {
+        "results": "/private/tmp/topic4-pytest-ab-v1/no_assets/results.jsonl",
+        "official_report": "benchmarks/topic4/codebuddy-deepseek-v4-flash-no_assets.topic4-pytest-noassets-v1.json"
+      },
+      "excluded_infrastructure_ids": []
+    },
+    "minimal_context": {
+      "mode": "minimal_context",
+      "task_counts": {
+        "submitted": 1,
+        "resolved": 1,
+        "unresolved": 0,
+        "empty_patch": 0,
+        "infrastructure_error": 0,
+        "runner_infrastructure_error": 0,
+        "unknown": 0
+      },
+      "success_rates": {
+        "strict_all_submitted": 1.0,
+        "strict_all_submitted_wilson_95_ci": [
+          0.20654931437723745,
+          1.0
+        ],
+        "excluding_infrastructure_errors": 1.0,
+        "among_harness_completed": 1.0
+      },
+      "empty_patch_rate": 0.0,
+      "cost": {
+        "total_tokens": 2133055,
+        "mean_total_tokens": 2133055.0,
+        "median_total_tokens": 2133055.0,
+        "total_input_tokens": 2092010,
+        "total_output_tokens": 41045,
+        "mean_tool_calls": 53.0,
+        "mean_duration_ms": 352241.0,
+        "p50_duration_ms": 352241.0,
+        "p95_duration_ms": 352241.0,
+        "total_context_tokens": 170,
+        "mean_context_tokens": 170.0
+      },
+      "asset_evidence": {
+        "selected_occurrences": 1,
+        "used_occurrences": 1,
+        "tasks_with_selected_assets": 1,
+        "tasks_with_used_assets": 1
+      },
+      "model_usage": {
+        "parsed_runs": 1,
+        "models": [
+          "custom-local:deepseek-v4-flash"
+        ],
+        "api_key_sources": [
+          "copilot.tencent.com"
+        ],
+        "api_key_sources_note": "CodeBuddy init metadata is informational only; provider-audit.json is the enforced source of truth.",
+        "provider_audit": {
+          "modelArgument": "custom-local:deepseek-v4-flash",
+          "customModelId": "deepseek-v4-flash",
+          "provider": "deepseek",
+          "baseUrl": "https://api.deepseek.com/v1",
+          "host": "api.deepseek.com",
+          "apiKeyConfigured": true,
+          "apiKeyFingerprint": "d30bc2b0fdf4",
+          "configPath": "/Users/xiaomo/.codebuddy/models.json",
+          "verifiedAt": "2026-08-08T06:19:06.588Z"
+        },
+        "cache_hit_tokens": 2005504,
+        "cache_miss_tokens": 59389,
+        "output_tokens": 40761,
+        "first_started_at": "2026-08-08T06:19:20.019Z",
+        "last_completed_at": "2026-08-08T06:24:59.920Z",
+        "wall_clock_seconds": 339.901
+      },
+      "paths": {
+        "results": "/private/tmp/topic4-pytest-ab-v1/minimal_context/results.jsonl",
+        "official_report": "benchmarks/topic4/codebuddy-deepseek-v4-flash-minimal_context.topic4-pytest-minimal-v1.json"
+      },
+      "excluded_infrastructure_ids": []
+    }
+  },
+  "baseline_comparisons": [
+    {
+      "baseline": "no_assets",
+      "mode": "minimal_context",
+      "paired_tasks": 1,
+      "token_delta": 1159984,
+      "token_delta_rate": 1.1920856751460067,
+      "mean_token_delta_per_task": 1159984.0,
+      "mean_token_delta_bootstrap_95_ci": [
+        1159984.0,
+        1159984.0
+      ],
+      "passes_gained": [
+        "pytest-dev__pytest-7236"
+      ],
+      "passes_lost": [],
+      "passes_retained": [],
+      "net_pass_delta": 1,
+      "success_rate_delta": 1.0,
+      "discordant_tasks": 1,
+      "mcnemar_exact_two_sided_p": 1.0,
+      "used_on_gained_tasks": [
+        "pytest-dev__pytest-7236"
+      ],
+      "contributed_tasks": [
+        "pytest-dev__pytest-7236"
+      ],
+      "attribution_note": "contributed is emitted only against the no-assets baseline and requires a gained pass plus at least one explicitly cited used asset"
+    }
+  ],
+  "all_pairwise_comparisons": [
+    {
+      "baseline": "no_assets",
+      "mode": "minimal_context",
+      "paired_tasks": 1,
+      "token_delta": 1159984,
+      "token_delta_rate": 1.1920856751460067,
+      "mean_token_delta_per_task": 1159984.0,
+      "mean_token_delta_bootstrap_95_ci": [
+        1159984.0,
+        1159984.0
+      ],
+      "passes_gained": [
+        "pytest-dev__pytest-7236"
+      ],
+      "passes_lost": [],
+      "passes_retained": [],
+      "net_pass_delta": 1,
+      "success_rate_delta": 1.0,
+      "discordant_tasks": 1,
+      "mcnemar_exact_two_sided_p": 1.0,
+      "used_on_gained_tasks": [
+        "pytest-dev__pytest-7236"
+      ],
+      "contributed_tasks": [
+        "pytest-dev__pytest-7236"
+      ],
+      "attribution_note": "contributed is emitted only against the no-assets baseline and requires a gained pass plus at least one explicitly cited used asset"
+    }
+  ]
+}

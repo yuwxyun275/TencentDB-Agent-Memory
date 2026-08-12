@@ -33,6 +33,12 @@ import type {
   AppendParticipationLogInput,
   ParticipationLogFilter,
   AssetEntity,
+  AssetSourceEntity,
+  AssetRevisionEntity,
+  AssetMechanismEmbeddingEntity,
+  AssetEventEntity,
+  AssetActionLinkEntity,
+  AssetEvalRunEntity,
   FixedAssetBindingEntity,
   AclEntity,
   CreateUserInput,
@@ -42,11 +48,21 @@ import type {
   CreateAgentInput,
   CreateTaskInput,
   CreateAssetInput,
+  AddAssetSourceInput,
+  CreateAssetRevisionInput,
+  UpsertAssetMechanismEmbeddingInput,
+  AppendAssetEventInput,
+  CreateAssetActionLinkInput,
+  CreateAssetEvalRunInput,
   FixedAssetBindingInput,
   GrantAclInput,
   AgentFilter,
   TaskFilter,
   AssetFilter,
+  AssetEventFilter,
+  AssetActionLinkFilter,
+  AssetEvalRunFilter,
+  AssetMechanismEmbeddingFilter,
   BatchDeleteResult,
   ListPage,
   PaginationParams,
@@ -59,6 +75,7 @@ import type {
 } from "../types.js";
 import { DEFAULT_PAGINATION } from "../pagination.js";
 import { buildChatMemoryAssetId } from "../utils/chat-memory-asset.js";
+import type { IMetadataStore } from "./interface.js";
 
 const require = createRequire(import.meta.url);
 function requireNodeSqlite(): typeof import("node:sqlite") {
@@ -242,6 +259,108 @@ export class SqliteMetadataStore implements IMetadataStore {
         metadata_json TEXT NOT NULL DEFAULT '{}'
       );
       CREATE INDEX IF NOT EXISTS idx_meta_assets_team_status ON meta_assets(team_id, status, created_at DESC);
+      CREATE TABLE IF NOT EXISTS meta_asset_sources (
+        source_id TEXT PRIMARY KEY,
+        asset_id TEXT NOT NULL,
+        source_kind TEXT NOT NULL,
+        source_uri TEXT NOT NULL,
+        source_span TEXT,
+        content_hash TEXT NOT NULL,
+        observed_version TEXT,
+        captured_at TEXT NOT NULL,
+        metadata_json TEXT NOT NULL DEFAULT '{}',
+        created_at TEXT NOT NULL,
+        UNIQUE(asset_id, source_kind, source_uri, source_span)
+      );
+      CREATE TABLE IF NOT EXISTS meta_asset_revisions (
+        revision_id TEXT PRIMARY KEY,
+        asset_id TEXT NOT NULL,
+        revision INTEGER NOT NULL,
+        asset_kind TEXT NOT NULL,
+        claim TEXT NOT NULL,
+        applicability_json TEXT NOT NULL DEFAULT '{}',
+        evidence_summary TEXT,
+        extraction_score_json TEXT NOT NULL DEFAULT '{}',
+        evidence_state TEXT NOT NULL DEFAULT 'candidate',
+        content_hash TEXT NOT NULL,
+        created_by TEXT NOT NULL,
+        metadata_json TEXT NOT NULL DEFAULT '{}',
+        created_at TEXT NOT NULL,
+        UNIQUE(asset_id, revision)
+      );
+      CREATE TABLE IF NOT EXISTS meta_asset_mechanism_embeddings (
+        embedding_id TEXT PRIMARY KEY,
+        asset_id TEXT NOT NULL,
+        revision_id TEXT NOT NULL,
+        provider TEXT NOT NULL,
+        model TEXT NOT NULL,
+        dimensions INTEGER NOT NULL,
+        prompt_version TEXT NOT NULL,
+        input_hash TEXT NOT NULL,
+        vector_base64 TEXT NOT NULL,
+        metadata_json TEXT NOT NULL DEFAULT '{}',
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        UNIQUE(asset_id, revision_id, provider, model, dimensions, prompt_version)
+      );
+      CREATE TABLE IF NOT EXISTS meta_asset_events (
+        event_id TEXT PRIMARY KEY,
+        asset_id TEXT NOT NULL,
+        task_id TEXT,
+        event_type TEXT NOT NULL,
+        actor_type TEXT NOT NULL DEFAULT 'system',
+        actor_id TEXT NOT NULL,
+        trace_id TEXT,
+        relevance_score REAL,
+        selection_score REAL,
+        token_cost INTEGER,
+        detail_json TEXT NOT NULL DEFAULT '{}',
+        created_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS meta_asset_action_links (
+        link_id TEXT PRIMARY KEY,
+        asset_id TEXT NOT NULL,
+        task_id TEXT NOT NULL,
+        event_id TEXT,
+        action_type TEXT NOT NULL,
+        action_ref TEXT NOT NULL,
+        description TEXT NOT NULL,
+        evidence_ref TEXT,
+        validation_status TEXT NOT NULL DEFAULT 'pending',
+        metadata_json TEXT NOT NULL DEFAULT '{}',
+        created_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS meta_asset_eval_runs (
+        eval_run_id TEXT PRIMARY KEY,
+        task_id TEXT NOT NULL,
+        asset_id TEXT,
+        mode TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'running',
+        task_success INTEGER,
+        input_tokens INTEGER NOT NULL DEFAULT 0,
+        output_tokens INTEGER NOT NULL DEFAULT 0,
+        total_tokens INTEGER NOT NULL DEFAULT 0,
+        tool_calls INTEGER NOT NULL DEFAULT 0,
+        retries INTEGER NOT NULL DEFAULT 0,
+        duration_ms INTEGER,
+        baseline_run_id TEXT,
+        result_ref TEXT,
+        delta_json TEXT NOT NULL DEFAULT '{}',
+        metadata_json TEXT NOT NULL DEFAULT '{}',
+        created_at TEXT NOT NULL,
+        completed_at TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_meta_asset_sources_asset_created ON meta_asset_sources(asset_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_meta_asset_revisions_asset_revision ON meta_asset_revisions(asset_id, revision DESC);
+      CREATE INDEX IF NOT EXISTS idx_meta_asset_revisions_kind_state ON meta_asset_revisions(asset_kind, evidence_state, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_meta_asset_mechanism_embedding_space ON meta_asset_mechanism_embeddings(provider, model, dimensions, prompt_version, updated_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_meta_asset_mechanism_embedding_asset ON meta_asset_mechanism_embeddings(asset_id, revision_id);
+      CREATE INDEX IF NOT EXISTS idx_meta_asset_events_asset_created ON meta_asset_events(asset_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_meta_asset_events_task_type_created ON meta_asset_events(task_id, event_type, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_meta_asset_action_asset_created ON meta_asset_action_links(asset_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_meta_asset_action_task_created ON meta_asset_action_links(task_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_meta_asset_eval_task_mode_created ON meta_asset_eval_runs(task_id, mode, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_meta_asset_eval_asset_created ON meta_asset_eval_runs(asset_id, created_at DESC);
       CREATE TABLE IF NOT EXISTS meta_agent_fixed_assets (
         id TEXT PRIMARY KEY,
         agent_id TEXT NOT NULL,
@@ -1319,6 +1438,12 @@ export class SqliteMetadataStore implements IMetadataStore {
         continue;
       }
       this.tx(() => {
+        this.run("DELETE FROM meta_asset_action_links WHERE asset_id = ?", id);
+        this.run("DELETE FROM meta_asset_events WHERE asset_id = ?", id);
+        this.run("DELETE FROM meta_asset_eval_runs WHERE asset_id = ?", id);
+        this.run("DELETE FROM meta_asset_mechanism_embeddings WHERE asset_id = ?", id);
+        this.run("DELETE FROM meta_asset_revisions WHERE asset_id = ?", id);
+        this.run("DELETE FROM meta_asset_sources WHERE asset_id = ?", id);
         this.run("DELETE FROM meta_agent_fixed_assets WHERE asset_id = ?", id);
         this.run("DELETE FROM meta_asset_acl WHERE asset_id = ?", id);
         this.run("DELETE FROM meta_assets WHERE asset_id = ?", id);
@@ -1363,6 +1488,331 @@ export class SqliteMetadataStore implements IMetadataStore {
       nowIso(),
       assetId,
     );
+  }
+
+  // ============================================================
+  // Team asset evidence ledger
+  // ============================================================
+  addAssetSource(input: AddAssetSourceInput): AssetSourceEntity {
+    const createdAt = nowIso();
+    const sourceId = input.source_id ?? generateRelationId();
+    this.run(
+      `INSERT INTO meta_asset_sources
+        (source_id, asset_id, source_kind, source_uri, source_span, content_hash,
+         observed_version, captured_at, metadata_json, created_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+      sourceId,
+      input.asset_id,
+      input.source_kind,
+      input.source_uri,
+      input.source_span ?? null,
+      input.content_hash,
+      input.observed_version ?? null,
+      input.captured_at ?? createdAt,
+      input.metadata_json ?? "{}",
+      createdAt,
+    );
+    return this.get<AssetSourceEntity>("SELECT * FROM meta_asset_sources WHERE source_id = ?", sourceId)!;
+  }
+
+  listAssetSources(assetId: string, pagination?: PaginationParams | null): ListPage<AssetSourceEntity> {
+    const base = "FROM meta_asset_sources WHERE asset_id = ?";
+    return this.selectList(
+      `SELECT COUNT(*) AS c ${base}`,
+      [assetId],
+      `SELECT * ${base} ORDER BY created_at DESC, source_id DESC`,
+      [assetId],
+      pagination,
+      (r) => r as unknown as AssetSourceEntity,
+    );
+  }
+
+  createAssetRevision(input: CreateAssetRevisionInput): AssetRevisionEntity {
+    const revisionId = input.revision_id ?? generateRelationId();
+    const revision = input.revision ?? Number(
+      this.get<{ next_revision: number | bigint }>(
+        "SELECT COALESCE(MAX(revision), 0) + 1 AS next_revision FROM meta_asset_revisions WHERE asset_id = ?",
+        input.asset_id,
+      )?.next_revision ?? 1,
+    );
+    this.run(
+      `INSERT INTO meta_asset_revisions
+        (revision_id, asset_id, revision, asset_kind, claim, applicability_json,
+         evidence_summary, extraction_score_json, evidence_state, content_hash,
+         created_by, metadata_json, created_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      revisionId,
+      input.asset_id,
+      revision,
+      input.asset_kind,
+      input.claim,
+      input.applicability_json ?? "{}",
+      input.evidence_summary ?? null,
+      input.extraction_score_json ?? "{}",
+      input.evidence_state ?? "candidate",
+      input.content_hash,
+      input.created_by,
+      input.metadata_json ?? "{}",
+      nowIso(),
+    );
+    return this.get<AssetRevisionEntity>("SELECT * FROM meta_asset_revisions WHERE revision_id = ?", revisionId)!;
+  }
+
+  getLatestAssetRevision(assetId: string): AssetRevisionEntity | null {
+    return this.get<AssetRevisionEntity>(
+      "SELECT * FROM meta_asset_revisions WHERE asset_id = ? ORDER BY revision DESC LIMIT 1",
+      assetId,
+    );
+  }
+
+  listAssetRevisions(assetId: string, pagination?: PaginationParams | null): ListPage<AssetRevisionEntity> {
+    const base = "FROM meta_asset_revisions WHERE asset_id = ?";
+    return this.selectList(
+      `SELECT COUNT(*) AS c ${base}`,
+      [assetId],
+      `SELECT * ${base} ORDER BY revision DESC`,
+      [assetId],
+      pagination,
+      (r) => r as unknown as AssetRevisionEntity,
+    );
+  }
+
+  upsertAssetMechanismEmbedding(input: UpsertAssetMechanismEmbeddingInput): AssetMechanismEmbeddingEntity {
+    const now = nowIso();
+    const existing = this.get<AssetMechanismEmbeddingEntity>(
+      `SELECT * FROM meta_asset_mechanism_embeddings
+       WHERE asset_id = ? AND revision_id = ? AND provider = ? AND model = ?
+         AND dimensions = ? AND prompt_version = ?`,
+      input.asset_id,
+      input.revision_id,
+      input.provider,
+      input.model,
+      input.dimensions,
+      input.prompt_version,
+    );
+    const embeddingId = existing?.embedding_id ?? input.embedding_id ?? generateRelationId();
+    this.run(
+      `INSERT INTO meta_asset_mechanism_embeddings
+        (embedding_id, asset_id, revision_id, provider, model, dimensions,
+         prompt_version, input_hash, vector_base64, metadata_json, created_at, updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+       ON CONFLICT(asset_id, revision_id, provider, model, dimensions, prompt_version)
+       DO UPDATE SET input_hash = excluded.input_hash,
+                     vector_base64 = excluded.vector_base64,
+                     metadata_json = excluded.metadata_json,
+                     updated_at = excluded.updated_at`,
+      embeddingId,
+      input.asset_id,
+      input.revision_id,
+      input.provider,
+      input.model,
+      input.dimensions,
+      input.prompt_version,
+      input.input_hash,
+      input.vector_base64,
+      input.metadata_json ?? "{}",
+      existing?.created_at ?? now,
+      now,
+    );
+    const row = this.get<AssetMechanismEmbeddingEntity>(
+      `SELECT * FROM meta_asset_mechanism_embeddings
+       WHERE asset_id = ? AND revision_id = ? AND provider = ? AND model = ?
+         AND dimensions = ? AND prompt_version = ?`,
+      input.asset_id,
+      input.revision_id,
+      input.provider,
+      input.model,
+      input.dimensions,
+      input.prompt_version,
+    )!;
+    return { ...row, dimensions: Number(row.dimensions) };
+  }
+
+  listAssetMechanismEmbeddings(
+    filter: AssetMechanismEmbeddingFilter,
+    pagination?: PaginationParams | null,
+  ): ListPage<AssetMechanismEmbeddingEntity> {
+    const clauses: string[] = [];
+    const params: SQLInputValue[] = [];
+    const allowed: Array<keyof AssetMechanismEmbeddingFilter> = [
+      "asset_id", "revision_id", "provider", "model", "dimensions", "prompt_version",
+    ];
+    for (const column of allowed) {
+      const value = filter[column];
+      if (value === undefined) continue;
+      clauses.push(`${column} = ?`);
+      params.push(value);
+    }
+    const where = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
+    const base = `FROM meta_asset_mechanism_embeddings ${where}`;
+    return this.selectList(
+      `SELECT COUNT(*) AS c ${base}`,
+      params,
+      `SELECT * ${base} ORDER BY updated_at DESC, embedding_id DESC`,
+      params,
+      pagination,
+      (row) => ({
+        ...(row as unknown as AssetMechanismEmbeddingEntity),
+        dimensions: Number(row.dimensions),
+      }),
+    );
+  }
+
+  appendAssetEvent(input: AppendAssetEventInput): AssetEventEntity {
+    const eventId = input.event_id ?? generateRelationId();
+    this.run(
+      `INSERT INTO meta_asset_events
+        (event_id, asset_id, task_id, event_type, actor_type, actor_id, trace_id,
+         relevance_score, selection_score, token_cost, detail_json, created_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+      eventId,
+      input.asset_id,
+      input.task_id ?? null,
+      input.event_type,
+      input.actor_type ?? "system",
+      input.actor_id,
+      input.trace_id ?? null,
+      input.relevance_score ?? null,
+      input.selection_score ?? null,
+      input.token_cost ?? null,
+      input.detail_json ?? "{}",
+      input.created_at ?? nowIso(),
+    );
+    return this.get<AssetEventEntity>("SELECT * FROM meta_asset_events WHERE event_id = ?", eventId)!;
+  }
+
+  listAssetEvents(filter: AssetEventFilter, pagination?: PaginationParams | null): ListPage<AssetEventEntity> {
+    const { where, params } = this.buildEvidenceWhere(filter);
+    const base = `FROM meta_asset_events ${where}`;
+    return this.selectList(
+      `SELECT COUNT(*) AS c ${base}`,
+      params,
+      `SELECT * ${base} ORDER BY created_at DESC, event_id DESC`,
+      params,
+      pagination,
+      (r) => r as unknown as AssetEventEntity,
+    );
+  }
+
+  createAssetActionLink(input: CreateAssetActionLinkInput): AssetActionLinkEntity {
+    const linkId = input.link_id ?? generateRelationId();
+    this.run(
+      `INSERT INTO meta_asset_action_links
+        (link_id, asset_id, task_id, event_id, action_type, action_ref, description,
+         evidence_ref, validation_status, metadata_json, created_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
+      linkId,
+      input.asset_id,
+      input.task_id,
+      input.event_id ?? null,
+      input.action_type,
+      input.action_ref,
+      input.description,
+      input.evidence_ref ?? null,
+      input.validation_status ?? "pending",
+      input.metadata_json ?? "{}",
+      nowIso(),
+    );
+    return this.get<AssetActionLinkEntity>("SELECT * FROM meta_asset_action_links WHERE link_id = ?", linkId)!;
+  }
+
+  listAssetActionLinks(filter: AssetActionLinkFilter, pagination?: PaginationParams | null): ListPage<AssetActionLinkEntity> {
+    const { where, params } = this.buildEvidenceWhere(filter);
+    const base = `FROM meta_asset_action_links ${where}`;
+    return this.selectList(
+      `SELECT COUNT(*) AS c ${base}`,
+      params,
+      `SELECT * ${base} ORDER BY created_at DESC, link_id DESC`,
+      params,
+      pagination,
+      (r) => r as unknown as AssetActionLinkEntity,
+    );
+  }
+
+  createAssetEvalRun(input: CreateAssetEvalRunInput): AssetEvalRunEntity {
+    const evalRunId = input.eval_run_id ?? generateRelationId();
+    this.run(
+      `INSERT INTO meta_asset_eval_runs
+        (eval_run_id, task_id, asset_id, mode, status, task_success, input_tokens,
+         output_tokens, total_tokens, tool_calls, retries, duration_ms, baseline_run_id,
+         result_ref, delta_json, metadata_json, created_at, completed_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      evalRunId,
+      input.task_id,
+      input.asset_id ?? null,
+      input.mode,
+      input.status ?? "running",
+      input.task_success == null ? null : Number(input.task_success),
+      input.input_tokens ?? 0,
+      input.output_tokens ?? 0,
+      input.total_tokens ?? (input.input_tokens ?? 0) + (input.output_tokens ?? 0),
+      input.tool_calls ?? 0,
+      input.retries ?? 0,
+      input.duration_ms ?? null,
+      input.baseline_run_id ?? null,
+      input.result_ref ?? null,
+      input.delta_json ?? "{}",
+      input.metadata_json ?? "{}",
+      nowIso(),
+      input.completed_at ?? null,
+    );
+    return this.mapAssetEvalRun(this.get("SELECT * FROM meta_asset_eval_runs WHERE eval_run_id = ?", evalRunId))!;
+  }
+
+  updateAssetEvalRun(evalRunId: string, patch: Partial<AssetEvalRunEntity>): AssetEvalRunEntity | null {
+    const allowed = [
+      "status", "task_success", "input_tokens", "output_tokens", "total_tokens", "tool_calls",
+      "retries", "duration_ms", "baseline_run_id", "result_ref", "delta_json", "metadata_json", "completed_at",
+    ] as const;
+    const normalized = { ...patch, task_success: patch.task_success == null ? patch.task_success : Number(patch.task_success) };
+    this.applyUpdate("meta_asset_eval_runs", "eval_run_id", evalRunId, allowed, normalized);
+    return this.getAssetEvalRun(evalRunId);
+  }
+
+  getAssetEvalRun(evalRunId: string): AssetEvalRunEntity | null {
+    return this.mapAssetEvalRun(this.get("SELECT * FROM meta_asset_eval_runs WHERE eval_run_id = ?", evalRunId));
+  }
+
+  listAssetEvalRuns(filter: AssetEvalRunFilter, pagination?: PaginationParams | null): ListPage<AssetEvalRunEntity> {
+    const { where, params } = this.buildEvidenceWhere(filter);
+    const base = `FROM meta_asset_eval_runs ${where}`;
+    return this.selectList(
+      `SELECT COUNT(*) AS c ${base}`,
+      params,
+      `SELECT * ${base} ORDER BY created_at DESC, eval_run_id DESC`,
+      params,
+      pagination,
+      (r) => this.mapAssetEvalRun(r),
+    );
+  }
+
+  private buildEvidenceWhere(filter: object): { where: string; params: SQLInputValue[] } {
+    const supported = ["asset_id", "task_id", "event_type", "validation_status", "mode", "status"];
+    const conditions: string[] = [];
+    const params: SQLInputValue[] = [];
+    for (const key of supported) {
+      const value = (filter as Record<string, unknown>)[key];
+      if (typeof value === "string" && value) {
+        conditions.push(`${key} = ?`);
+        params.push(value);
+      }
+    }
+    return { where: conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "", params };
+  }
+
+  private mapAssetEvalRun(row: Row | null): AssetEvalRunEntity | null {
+    if (!row) return null;
+    const mapped = row as unknown as AssetEvalRunEntity & { task_success?: number | null };
+    return {
+      ...mapped,
+      task_success: mapped.task_success == null ? null : Boolean(mapped.task_success),
+      input_tokens: Number(mapped.input_tokens),
+      output_tokens: Number(mapped.output_tokens),
+      total_tokens: Number(mapped.total_tokens),
+      tool_calls: Number(mapped.tool_calls),
+      retries: Number(mapped.retries),
+      duration_ms: mapped.duration_ms == null ? null : Number(mapped.duration_ms),
+    };
   }
 
   // ============================================================

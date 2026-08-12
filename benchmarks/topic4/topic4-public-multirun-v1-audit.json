@@ -1,0 +1,53 @@
+{
+  "schema_version": "topic4-public-data-audit-v1",
+  "passed": true,
+  "prepared_root": "/private/tmp/topic4-public-200-multirun-v1/data/prepared",
+  "files": {
+    "sources": {
+      "rows": 200,
+      "sha256": "0e01336b86c50e60495eb6901d6661f291f10384515542188a8e372bd3d9062a"
+    },
+    "dev": {
+      "rows": 10,
+      "sha256": "98de03a9476e70beb80d55edbc9a0f243cc1da887abf6f3ab2842f4e8db524c5"
+    },
+    "frozen": {
+      "rows": 50,
+      "sha256": "c1d7f0cd8777cb2ef33c3bc2f134c2ec8ac82168d220a8dd3578a4dee8ede309"
+    },
+    "manifest": {
+      "sha256": "da3b75260156dcb4c6c788a892b9d789e88bc7663db70cf1cc99a8b912f91df6"
+    }
+  },
+  "source_repository_counts": {
+    "astropy/astropy": 16,
+    "django/django": 31,
+    "matplotlib/matplotlib": 28,
+    "mwaskom/seaborn": 1,
+    "psf/requests": 2,
+    "pydata/xarray": 16,
+    "pylint-dev/pylint": 4,
+    "pytest-dev/pytest": 13,
+    "scikit-learn/scikit-learn": 26,
+    "sphinx-doc/sphinx": 31,
+    "sympy/sympy": 32
+  },
+  "target_repository_counts": {
+    "astropy/astropy": 6,
+    "django/django": 6,
+    "matplotlib/matplotlib": 6,
+    "mwaskom/seaborn": 1,
+    "psf/requests": 6,
+    "pydata/xarray": 6,
+    "pylint-dev/pylint": 6,
+    "pytest-dev/pytest": 6,
+    "scikit-learn/scikit-learn": 6,
+    "sphinx-doc/sphinx": 6,
+    "sympy/sympy": 5
+  },
+  "source_target_overlap": [],
+  "unexpected_target_fields": [],
+  "forbidden_target_fields": [],
+  "database": null,
+  "failures": []
+}

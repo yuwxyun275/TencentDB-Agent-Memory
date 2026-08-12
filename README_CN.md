@@ -265,6 +265,7 @@ PersonaMem 检验 Agent 能否在长期交互后正确理解和运用用户信�
 - [完整安装指南](./INSTALL_CN.md)（Memory Core + Hub + Proxy 一键部署）
 - [数据迁移工具（v2 → v3）](./MemoryCore/scripts/migrate-v2-to-v3/README_CN.md)（如果在用旧版并想迁移存量数据）
 - [Knowledge OpenAPI](./MemoryKnowledge/openapi.yaml)
+- [AI Coding 团队资产复用与评测](./docs/topic4/README_CN.md)
 - [贡献指南](./CONTRIBUTING_CN.md)
 
 Agent Memory 还没有标准答案。Bug、文档、Benchmark、新框架适配，或者一个你觉得更好玩的 Memory Hub 用法，都欢迎。
