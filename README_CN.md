@@ -1,5 +1,9 @@
 <div align="center">
 
+<img src="./assets/images/team-memory-hero.jpg" alt="Coding Agent Team Memory：将受治理的工程证据压缩为提供给 Coding Agent 的精确上下文" width="100%">
+
+<br>
+
 # Coding Agent Team Memory
 
 ### 面向 Coding Agent 的生产级团队工程记忆与上下文编排平台
@@ -19,9 +23,18 @@
   <img alt="License" src="https://img.shields.io/badge/License-MIT-16A34A">
 </p>
 
+<p>
+  <img alt="Frozen50 完成率" src="https://img.shields.io/badge/Frozen50-68%25_完成率-22C55E?style=flat-square">
+  <img alt="Token 降幅" src="https://img.shields.io/badge/总_Token-↓_40.54%25-06B6D4?style=flat-square">
+  <img alt="Redis QPS" src="https://img.shields.io/badge/Redis_热路径-8.8K_QPS-F97316?style=flat-square">
+  <img alt="故障回退" src="https://img.shields.io/badge/故障回退-1000%2F1000-EC4899?style=flat-square">
+</p>
+
 **将开发历史转化为可治理的工程资产，再以可追踪、可降级的方式向 CodeBuddy CLI 提供最小充分上下文。**
 
-[系统架构](./docs/production/ARCHITECTURE_CN.md) · [实现报告](./docs/production/IMPLEMENTATION_REPORT_CN.md) · [效果评测](./docs/topic4/FOUR_ARM_FROZEN50_EVAL_CN.md) · [题目四方案](./docs/topic4/README_CN.md) · [路线图](./ROADMAP_CN.md)
+<sub>不是简单的向量检索，而是可治理、受预算约束、以证据为中心的工程上下文系统。</sub>
+
+[问题背景](#为什么需要这个系统) · [系统架构](#系统架构) · [核心能力](#核心能力) · [效果评测](#效果评测) · [快速开始](#快速开始) · [详细文档](#详细文档)
 
 </div>
 
@@ -49,6 +62,26 @@ Coding Agent Team Memory 是位于 CodeBuddy CLI 外部的团队工程记忆与�
 </table>
 
 Coding 任务数据来自 50 个冻结的 SWE-bench Verified 任务，四组实验固定模型、代码快照与执行预算。服务性能数据来自确定性合成容量测试，不用于证明检索质量。
+
+## 工作流程
+
+```mermaid
+flowchart LR
+    A["采集证据<br/>Session · Diff · Test"] --> B["沉淀<br/>可治理资产"]
+    B --> C["检索<br/>兼容证据"]
+    C --> D["编排<br/>Token 预算"]
+    D --> E["注入<br/>CodeBuddy 上下文"]
+    E --> F["验证<br/>测试 · 成本 · 结果"]
+    F -. "效果回流" .-> B
+```
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><strong>不仅向量化，更要可治理</strong><br><sub>每项资产都携带来源、适用范围、权限、修订谱系与验证状态。</sub></td>
+    <td width="33%" valign="top"><strong>不是全量塞入，而是预算决策</strong><br><sub>通过兼容过滤与自适应预算判断当前任务应当注入零项、一项还是多项资产。</sub></td>
+    <td width="33%" valign="top"><strong>不靠模型自述，而用结果验证</strong><br><sub>严格区分检索、采用、验证与贡献，并以代码和测试证据支撑结论。</sub></td>
+  </tr>
+</table>
 
 ## 为什么需要这个系统
 

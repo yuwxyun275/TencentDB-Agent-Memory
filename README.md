@@ -1,5 +1,9 @@
 <div align="center">
 
+<img src="./assets/images/team-memory-hero.jpg" alt="Coding Agent Team Memory: governed engineering evidence compressed into precise context for a coding agent" width="100%">
+
+<br>
+
 # Coding Agent Team Memory
 
 ### Production-oriented engineering memory and context orchestration for coding agents
@@ -19,9 +23,18 @@
   <img alt="License" src="https://img.shields.io/badge/License-MIT-16A34A">
 </p>
 
+<p>
+  <img alt="Frozen50 resolved" src="https://img.shields.io/badge/Frozen50-68%25_resolved-22C55E?style=flat-square">
+  <img alt="Token reduction" src="https://img.shields.io/badge/Total_Tokens-↓_40.54%25-06B6D4?style=flat-square">
+  <img alt="Redis QPS" src="https://img.shields.io/badge/Redis_Hot_Path-8.8K_QPS-F97316?style=flat-square">
+  <img alt="Fallback result" src="https://img.shields.io/badge/Fallback-1000%2F1000-EC4899?style=flat-square">
+</p>
+
 **Turn development history into governed engineering assets, then deliver the smallest sufficient context to CodeBuddy CLI with traceable evidence and safe fallbacks.**
 
-[Architecture](./docs/production/ARCHITECTURE_CN.md) · [Implementation Report](./docs/production/IMPLEMENTATION_REPORT_CN.md) · [Evaluation](./docs/topic4/FOUR_ARM_FROZEN50_EVAL_CN.md) · [Topic 4 Design](./docs/topic4/README_CN.md) · [Roadmap](./ROADMAP.md)
+<sub>Governed, budget-aware, evidence-native. More than another vector-search demo.</sub>
+
+[Why](#why-this-project) · [Architecture](#system-architecture) · [Capabilities](#core-capabilities) · [Benchmarks](#evaluation) · [Quick Start](#quick-start) · [Documentation](#documentation)
 
 </div>
 
@@ -49,6 +62,26 @@ The system extends the metadata store, asset governance, Gateway, and MemoryProx
 </table>
 
 The coding-task numbers come from 50 frozen SWE-bench Verified tasks evaluated with identical model, repository snapshots, and execution budgets. The serving numbers come from deterministic synthetic capacity tests and are not used as retrieval-quality evidence.
+
+## How It Works
+
+```mermaid
+flowchart LR
+    A["Capture<br/>Sessions · Diffs · Tests"] --> B["Compile<br/>Governed Assets"]
+    B --> C["Retrieve<br/>Compatible Evidence"]
+    C --> D["Assemble<br/>Within Token Budget"]
+    D --> E["Inject<br/>CodeBuddy Context"]
+    E --> F["Validate<br/>Tests · Cost · Outcome"]
+    F -. "feedback" .-> B
+```
+
+<table>
+  <tr>
+    <td width="33%" valign="top"><strong>Governed, not merely embedded</strong><br><sub>Every asset carries provenance, scope, permissions, revision lineage, and validation state.</sub></td>
+    <td width="33%" valign="top"><strong>Budgeted, not bulk-prompted</strong><br><sub>Compatibility filters and adaptive budgets decide when zero, one, or several assets are actually justified.</sub></td>
+    <td width="33%" valign="top"><strong>Verified, not self-reported</strong><br><sub>Retrieval, use, validation, and contribution remain separate states backed by code and test evidence.</sub></td>
+  </tr>
+</table>
 
 ## Why This Project
 
