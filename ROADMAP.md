@@ -79,7 +79,7 @@ Use it for backup, cross-environment migration, and sharing reusable workflows w
 
 ### Time-based memory filtering
 
-**Module: Memory Hub** 
+**Module: Memory Hub**
 
 The memory list in the panel can only be paged through as a whole today. Once memories
 accumulate, narrowing down to a specific period is hard.
