@@ -1,75 +1,230 @@
+<div align="center">
+
 # Coding Agent Team Memory
 
-> A team engineering-memory and context platform for coding agents
+### Production-oriented engineering memory and context orchestration for coding agents
 
-[简体中文](./README_CN.md) | [Architecture](./docs/production/ARCHITECTURE_CN.md) | [Implementation report](./docs/production/IMPLEMENTATION_REPORT_CN.md) | [Topic 4 design](./docs/topic4/README_CN.md) | [Upstream roadmap](./ROADMAP.md)
+<p>
+  <a href="./README.md"><img alt="English README" src="https://img.shields.io/badge/English-README-2563EB?style=for-the-badge"></a>
+  <a href="./README_CN.md"><img alt="简体中文 README" src="https://img.shields.io/badge/简体中文-README-E11D48?style=for-the-badge"></a>
+</p>
 
-Coding Agent Team Memory turns historical development sessions, tool traces, code diffs, test outcomes, and project knowledge into governed engineering assets. It then supplies CodeBuddy CLI with the **smallest sufficient context** for a task and records whether each asset was recalled, selected, injected, used, validated, and shown to contribute.
+<p>
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white">
+  <img alt="Node.js" src="https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&logoColor=white">
+  <img alt="MySQL" src="https://img.shields.io/badge/MySQL-8.0-4479A1?logo=mysql&logoColor=white">
+  <img alt="Redis" src="https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white">
+  <img alt="OpenTelemetry" src="https://img.shields.io/badge/OpenTelemetry-enabled-7B61FF?logo=opentelemetry&logoColor=white">
+  <img alt="Docker" src="https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white">
+  <img alt="License" src="https://img.shields.io/badge/License-MIT-16A34A">
+</p>
 
-The project extends the metadata store, asset governance, Gateway, and MemoryProxy foundations of [TencentDB Agent Memory](https://github.com/TencentCloud/TencentDB-Agent-Memory). It was developed as an individual engineering project for the Tencent Rhino-Bird Open Source Talent Program and is not an official Tencent release.
+**Turn development history into governed engineering assets, then deliver the smallest sufficient context to CodeBuddy CLI with traceable evidence and safe fallbacks.**
 
-## Architecture
+[Architecture](./docs/production/ARCHITECTURE_CN.md) · [Implementation Report](./docs/production/IMPLEMENTATION_REPORT_CN.md) · [Evaluation](./docs/topic4/FOUR_ARM_FROZEN50_EVAL_CN.md) · [Topic 4 Design](./docs/topic4/README_CN.md) · [Roadmap](./ROADMAP.md)
+
+</div>
+
+---
+
+## Overview
+
+Coding agents rarely fail because no information exists. They fail because the right evidence is buried in old sessions, mixed with stale or incompatible knowledge, or injected at the wrong time with excessive token cost.
+
+Coding Agent Team Memory is an external engineering-memory and context control plane for CodeBuddy CLI. It converts historical development sessions, tool traces, code diffs, test outcomes, and project knowledge into versioned assets, retrieves only compatible evidence under explicit token and latency budgets, and records whether an asset was recalled, selected, injected, used, validated, and ultimately contributed to the result.
+
+The system extends the metadata store, asset governance, Gateway, and MemoryProxy foundations of [TencentDB Agent Memory](https://github.com/TencentCloud/TencentDB-Agent-Memory). CodeBuddy remains the execution agent; this project supplies and audits additional engineering context without modifying the model itself.
+
+> This repository is an independently maintained engineering version developed through the Tencent Rhino-Bird Open Source Talent Program. It is not an official Tencent release.
+
+## Results at a Glance
+
+<table>
+  <tr>
+    <td align="center"><strong>68%</strong><br>Frozen50 resolved<br><sub>minimal context</sub></td>
+    <td align="center"><strong>↓ 40.54%</strong><br>total tokens<br><sub>vs. repository-wide context</sub></td>
+    <td align="center"><strong>8.8K QPS</strong><br>Redis hot path<br><sub>100k assets, concurrency 50</sub></td>
+    <td align="center"><strong>1,000 / 1,000</strong><br>successful fallbacks<br><sub>Redis forced unavailable</sub></td>
+  </tr>
+</table>
+
+The coding-task numbers come from 50 frozen SWE-bench Verified tasks evaluated with identical model, repository snapshots, and execution budgets. The serving numbers come from deterministic synthetic capacity tests and are not used as retrieval-quality evidence.
+
+## Why This Project
+
+| Engineering problem | System response |
+| --- | --- |
+| Full-history prompts create context inflation and distract the agent | Budgeted hybrid retrieval and minimal-context assembly |
+| Retrieved content may be stale, unauthorized, or incompatible | Tenant, repository, version, time, and commit-lineage filters |
+| Retrieval does not prove that an asset affected the result | Asset-to-decision-to-change-to-outcome evidence chain |
+| New evidence appears only after files are read or tests fail | Event-driven JIT retrieval using runtime evidence |
+| Cache or queue failures should not block coding tasks | Fail-open base-path fallback and bounded degradation |
+| Team assets evolve continuously | Transactional outbox, idempotent workers, revisions, and invalidation |
+
+## System Architecture
 
 ```mermaid
 flowchart LR
-    SRC["Session / Tool Trace / Diff / Test"] --> COMPILER["Engineering Asset Pipeline"]
-    COMPILER --> LEDGER["Evidence Ledger and Revisions"]
-    COMPILER --> OUTBOX["MySQL Projection + Outbox"]
-    OUTBOX --> STREAM["Redis Streams"]
-    STREAM --> WORKER["Idempotent Workers"]
-    CB["CodeBuddy CLI"] --> PROXY["MemoryProxy"]
-    PROXY --> CORE["Team Assets API"]
-    CORE --> CACHE{"Redis Cache"}
-    CACHE -->|"hit"| CONTEXT["Minimal Sufficient Context"]
-    CACHE -->|"miss / unavailable"| RETRIEVAL["Tenant Filter + Hybrid Retrieval + Rerank"]
-    LEDGER --> RETRIEVAL
-    RETRIEVAL --> CONTEXT
-    CONTEXT --> PROXY
+    subgraph Sources["Engineering Evidence"]
+        SESSION["Development Sessions"]
+        TRACE["Tool Traces"]
+        DIFF["Code Diffs"]
+        TEST["Tests and Failures"]
+        DOC["Code and Documents"]
+    end
 
-    PROXY -. "W3C Trace Context" .-> OBS["OpenTelemetry / Jaeger / Prometheus / Langfuse"]
+    subgraph Control["Asset Control Plane"]
+        COMPILER["Asset Extraction and Validation"]
+        LEDGER["Evidence Ledger and Revisions"]
+        OUTBOX["MySQL Projection and Outbox"]
+        STREAM["Redis Streams"]
+        WORKER["Idempotent Workers"]
+    end
+
+    subgraph Online["Online Context Data Plane"]
+        PROXY["MemoryProxy"]
+        CORE["Team Assets API"]
+        CACHE{"Redis Read-through Cache"}
+        RETRIEVAL["Tenant Filter + Hybrid Retrieval + Rerank"]
+        CONTEXT["Minimal Sufficient Context"]
+    end
+
+    SESSION --> COMPILER
+    TRACE --> COMPILER
+    DIFF --> COMPILER
+    TEST --> COMPILER
+    DOC --> COMPILER
+    COMPILER --> LEDGER
+    COMPILER --> OUTBOX
+    OUTBOX --> STREAM --> WORKER
+    WORKER --> LEDGER
+
+    CODEBUDDY["CodeBuddy CLI"] --> PROXY --> CORE --> CACHE
+    CACHE -->|"hit"| CONTEXT
+    CACHE -->|"miss or unavailable"| RETRIEVAL
+    LEDGER --> RETRIEVAL --> CONTEXT --> PROXY
+
+    PROXY -. "W3C Trace Context" .-> OBS["OpenTelemetry + Jaeger + Prometheus + Langfuse"]
     CORE -.-> OBS
     STREAM -.-> OBS
     WORKER -.-> OBS
 ```
 
-## What is implemented
+The architecture separates three responsibilities:
 
-- **Engineering asset governance:** structured assets derived from sessions, tool calls, diffs, passing tests, and failed attempts, with provenance, scope, revision, permission, and validation metadata.
-- **Constrained context decisions:** task routing, BM25, vector retrieval, code-structure matching, LLM reranking, hard compatibility filters, abstention, deduplication, and adaptive token budgets.
-- **Runtime evidence orchestration:** JIT retrieval driven by code reads, symbol discovery, and test failures, with stage state and content fingerprints preventing repeated retrieval and injection.
-- **Multi-tenant serving:** Team/Project/User boundaries in MySQL, bounded online projections, Redis read-through cache, singleflight, distributed locks, TTL/LRU, and generation invalidation.
-- **Reliable asynchronous updates:** transactional outbox, Redis Streams consumer groups, idempotent workers, bounded retries, DLQ, and direct fallback when Streams is unavailable.
-- **Auditable attribution and observability:** an asset-to-decision-to-outcome evidence chain and W3C Trace Context across Proxy, Core, Relay, and Worker, exported to OpenTelemetry, Jaeger, Prometheus, and Langfuse.
+1. **Control plane:** compiles evidence into governed, versioned, reviewable assets.
+2. **Data plane:** serves tenant-safe candidates and assembles minimal context under online budgets.
+3. **Evaluation plane:** links assets to agent decisions, code changes, tests, cost, and final outcomes.
+
+## End-to-End Asset Lifecycle
+
+```mermaid
+flowchart LR
+    SOURCE["Source Evidence"] --> CANDIDATE["Candidate Asset"]
+    CANDIDATE --> REVIEW["Validation and Governance"]
+    REVIEW --> RECALLED["Recalled"]
+    RECALLED --> SELECTED["Selected"]
+    SELECTED --> INJECTED["Injected"]
+    INJECTED --> USED["Used in Decision or Change"]
+    USED --> VALIDATED["Validated by Test or Checker"]
+    VALIDATED --> CONTRIBUTED["Contribution Confirmed"]
+    VALIDATED --> FEEDBACK["Revision, Decay, or Correction"]
+    FEEDBACK --> REVIEW
+```
+
+An asset is not reported as "used" merely because it was retrieved. It must be linked to a concrete decision, code change, tool action, or validation step. Positive contribution requires an independently verifiable outcome or a controlled counterfactual comparison.
+
+## Core Capabilities
+
+### Governed engineering memory
+
+- Extracts symptoms, implementation steps, failed attempts, validation methods, risk boundaries, and source spans from development evidence.
+- Tracks repository, path, version, permission, applicability, validation state, and revision lineage.
+- Supports candidate review, correction, conflict detection, supersession, expiration, and audit history.
+
+### Constrained context decisions
+
+- Combines task routing, BM25, vector retrieval, code-structure matching, and semantic reranking.
+- Applies hard compatibility filters before ranking to prevent cross-tenant, cross-repository, and version-invalid reuse.
+- Uses confidence gates, strict abstention, deduplication, and adaptive token budgets instead of always returning a fixed top-k.
+
+### Event-driven runtime orchestration
+
+- Builds a runtime evidence state from code reads, symbol discovery, test failures, and execution stage.
+- Triggers JIT retrieval only when evidence becomes strong and materially changes.
+- Uses asset version, phase state, and content fingerprints to prevent stale replacement, repeated retrieval, and duplicate injection.
+
+### Multi-tenant online serving
+
+- Enforces Team, Project, and User boundaries in MySQL candidate projections.
+- Uses Redis read-through caching, singleflight, distributed locks, TTL/LRU, and generation-based invalidation.
+- Preserves a bounded MySQL/base retrieval path when Redis is cold or unavailable.
+
+### Reliable asynchronous updates
+
+- Connects MySQL transactional outbox to Redis Streams consumer groups.
+- Implements idempotent consumption, bounded retries, pending-entry recovery, dead-letter handling, and direct fallback.
+- Keeps asset revisions and online indexes synchronized without coupling ingestion latency to task execution.
+
+### Attribution and observability
+
+- Records the lifecycle from recall through contribution and links assets to code changes, tool calls, and tests.
+- Propagates one W3C trace context across Proxy, Core, HTTP, Outbox, Relay, and Worker boundaries.
+- Exposes infrastructure traces and metrics through OpenTelemetry, Jaeger, and Prometheus, with optional Langfuse AI traces.
 
 ## Evaluation
 
-Fifty frozen SWE-bench Verified tasks were executed with the same model, repository snapshots, and budgets. Outcomes were independently checked by the SWE-bench Docker harness.
+### Protocol
 
-| Strategy | Resolved | Total tokens | Asset-body tokens | Mean tool calls | P95 |
+- **Tasks:** 50 frozen SWE-bench Verified instances.
+- **Controls:** identical model, repository snapshots, workspace isolation, and execution budgets.
+- **Strategies:** no assets, repository-wide context, full Top-20 candidates, and minimal context.
+- **Verification:** patches are judged independently by the SWE-bench Docker harness.
+- **Reporting:** completion, total tokens, asset-body tokens, tool calls, latency, and infrastructure failures are stored separately.
+
+### Coding-task results
+
+| Strategy | Resolved | Total tokens | Asset-body tokens | Mean tool calls | P95 latency |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | No assets | 56% | 35.07M | 0 | 27.74 | 501.6s |
 | Repository-wide context | 62% | 68.04M | 2.086M | 40.10 | 777.4s |
 | Full Top-20 candidates | 68% | 53.20M | 468.7K | 32.36 | 668.6s |
 | Minimal context | **68%** | **40.45M** | **7.4K** | **29.90** | **553.2s** |
 
-Against repository-wide context, minimal context reduced total tokens by **40.54%**, asset-body tokens by **99.64%**, P95 latency by **28.84%**, and mean tool calls by **25.44%**, while resolving three more tasks. Against the full Top-20 candidate set, it preserved the same 68% completion rate with **23.95%** fewer total tokens.
+Compared with repository-wide context, minimal context:
 
-This single paired run supports the efficiency conclusion, but it is not sufficient to attribute the full difference against the no-asset baseline to asset content. See the [Frozen50 report](./docs/topic4/FOUR_ARM_FROZEN50_EVAL_CN.md) for the statistical and attribution boundaries.
+- resolved **3 additional tasks**;
+- reduced total tokens by **40.54%**;
+- reduced asset-body tokens by **99.64%**;
+- reduced P95 latency by **28.84%**;
+- reduced mean tool calls by **25.44%**.
 
-### Capacity and fallback
+Compared with full Top-20 candidates, minimal context preserved the same **68%** completion rate with **23.95%** fewer total tokens.
 
-Synthetic assets are used only for serving-capacity tests, not retrieval-quality claims.
+> This paired run demonstrates an efficiency advantage over broad context strategies. It does not, by itself, attribute the entire gap against the no-asset baseline to asset content. Statistical and attribution boundaries are documented in the [Frozen50 evaluation report](./docs/topic4/FOUR_ARM_FROZEN50_EVAL_CN.md).
+
+### Serving capacity and fallback
+
+Synthetic assets are used only for deterministic capacity and failure-path tests.
 
 | Scenario | Result |
 | --- | --- |
-| Redis hot path, 100k assets, concurrency 50 | 8.8K QPS, P95 2.08ms, 97.61% recorded hit rate |
-| MySQL candidate projection, 100k assets, concurrency 50 | 143 QPS, P95 465.94ms, zero errors |
-| Redis cache forced unavailable | 1,000/1,000 requests fell back successfully |
-| Four-service trace | Proxy, Core, Relay, and Worker shared one trace ID; Jaeger returned 8 spans |
+| Redis hot path, 100k assets, concurrency 50 | **8.8K QPS**, P95 **2.08ms**, recorded hit rate **97.61%** |
+| MySQL candidate projection, 100k assets, concurrency 50 | **143 QPS**, P95 **465.94ms**, zero errors |
+| Redis cache forced unavailable | **1,000/1,000** requests fell back successfully |
+| Four-service distributed trace | Proxy, Core, Relay, and Worker shared one trace ID; Jaeger returned **8 spans** |
 
-Raw reports are versioned under [`benchmarks/production/results`](./benchmarks/production/results).
+Raw structured reports are versioned under [`benchmarks/production/results`](./benchmarks/production/results).
 
-## Quick start
+## Quick Start
+
+### Prerequisites
+
+- Docker Desktop with Docker Compose
+- Node.js 22+ for source-level tests
+- Approximately 8 GB of Docker memory for the complete local observability stack
+
+### Start the platform
 
 ```bash
 cp deploy/production/.env.example deploy/production/.env
@@ -81,14 +236,16 @@ docker compose \
 
 Local endpoints:
 
-- MemoryProxy: <http://127.0.0.1:18096>
-- MemoryCore: <http://127.0.0.1:18420>
-- Jaeger: <http://127.0.0.1:16686>
-- Prometheus: <http://127.0.0.1:19090>
+| Service | URL | Purpose |
+| --- | --- | --- |
+| MemoryProxy | <http://127.0.0.1:18096> | CodeBuddy-facing injection gateway |
+| MemoryCore | <http://127.0.0.1:18420> | Team asset and retrieval API |
+| Jaeger | <http://127.0.0.1:16686> | Distributed trace inspection |
+| Prometheus | <http://127.0.0.1:19090> | Metrics and alert queries |
 
-Langfuse is an optional observability backend. See [`deploy/production/langfuse/README.md`](./deploy/production/langfuse/README.md).
+Langfuse is optional and isolated from the core platform. See the [Langfuse deployment guide](./deploy/production/langfuse/README.md).
 
-Core verification:
+### Run verification
 
 ```bash
 cd MemoryCore
@@ -100,15 +257,46 @@ npm run team-assets:observability-smoke
 npm run team-assets:four-service-trace-smoke
 ```
 
-## Current boundaries
+## Repository Map
+
+| Path | Responsibility |
+| --- | --- |
+| [`MemoryCore/src/team-assets`](./MemoryCore/src/team-assets) | Asset model, retrieval, ranking, attribution, and APIs |
+| [`MemoryCore/src/team-assets/production`](./MemoryCore/src/team-assets/production) | MySQL, Redis, Streams, tenant projection, fallback, and telemetry |
+| [`MemoryProxy/src/team-assets`](./MemoryProxy/src/team-assets) | CodeBuddy-facing asset bridge and injection integration |
+| [`deploy/production`](./deploy/production) | Docker Compose, observability stack, Langfuse, and Kubernetes base |
+| [`benchmarks/topic4`](./benchmarks/topic4) | Coding-task context-strategy evaluation |
+| [`benchmarks/production`](./benchmarks/production) | Capacity, fallback, and reliability benchmarks |
+| [`docs/production`](./docs/production) | Production architecture and implementation evidence |
+| [`docs/topic4`](./docs/topic4) | Context-engineering design and evaluation protocol |
+
+## Design Principles
+
+1. **Correctness before compression:** reduce context only after preserving task outcomes.
+2. **Compatibility before similarity:** authorization and version validity are hard constraints, not ranking hints.
+3. **Abstention before noise:** returning no asset is better than injecting weak or incompatible evidence.
+4. **Fail open for the coding task:** optional memory infrastructure must degrade to a safe base path.
+5. **Evidence before claims:** recall, use, validation, and contribution are separate auditable states.
+
+## Scope and Current Boundaries
 
 - MySQL, Redis, Redis Streams, four-service tracing, and fallback paths have been validated with local Docker Compose.
-- Kubernetes manifests include HPA, PDB, and health checks, but recovery time and availability have not been measured on a real cluster.
-- The 100k-asset corpus is synthetic capacity data and does not replace real-team retrieval evaluation.
-- Public evaluation results are not Tencent internal benchmark or production-traffic results.
+- Kubernetes manifests include HPA, PDB, probes, and resource limits, but recovery time and availability have not yet been measured on a real cluster.
+- The 100k-asset corpus is deterministic synthetic capacity data and does not replace real-team retrieval evaluation.
+- Coding-task results use a public reproducible protocol and are not Tencent internal benchmark or production-traffic results.
+- Automated candidate assets remain non-authoritative until their provenance and validation state satisfy the governance policy.
 
-## Upstream and license
+## Documentation
 
-This repository preserves the commit history and MIT License of [TencentDB Agent Memory](https://github.com/TencentCloud/TencentDB-Agent-Memory). The personal extension focuses on engineering assets for coding agents, constrained context decisions, CodeBuddy integration, multi-tenant retrieval, reliable asynchronous updates, observability, and evaluation.
+- [Production Architecture](./docs/production/ARCHITECTURE_CN.md)
+- [Implementation and Verification Report](./docs/production/IMPLEMENTATION_REPORT_CN.md)
+- [Production Benchmark Protocol](./benchmarks/production/README.md)
+- [Topic 4 Design](./docs/topic4/README_CN.md)
+- [Frozen50 Four-Arm Evaluation](./docs/topic4/FOUR_ARM_FROZEN50_EVAL_CN.md)
+- [Roadmap](./ROADMAP.md)
+
+## Upstream and License
+
+This repository preserves the commit history and MIT License of [TencentDB Agent Memory](https://github.com/TencentCloud/TencentDB-Agent-Memory). The personal extension focuses on engineering assets for coding agents, constrained context decisions, CodeBuddy integration, multi-tenant retrieval, reliable asynchronous updates, observability, and reproducible evaluation.
 
 This is an independently maintained experimental version, not an official TencentDB Agent Memory release.

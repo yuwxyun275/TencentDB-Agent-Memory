@@ -1,104 +1,230 @@
+<div align="center">
+
 # Coding Agent Team Memory
 
-> 面向 Coding Agent 的团队工程记忆与上下文平台
+### 面向 Coding Agent 的生产级团队工程记忆与上下文编排平台
 
-[English](./README.md) | [架构设计](./docs/production/ARCHITECTURE_CN.md) | [实现与验证报告](./docs/production/IMPLEMENTATION_REPORT_CN.md) | [竞赛方案](./docs/topic4/README_CN.md) | [上游路线图](./ROADMAP_CN.md)
+<p>
+  <a href="./README.md"><img alt="English README" src="https://img.shields.io/badge/English-README-2563EB?style=for-the-badge"></a>
+  <a href="./README_CN.md"><img alt="简体中文 README" src="https://img.shields.io/badge/简体中文-README-E11D48?style=for-the-badge"></a>
+</p>
 
-Coding Agent Team Memory 将历史开发 Session、工具轨迹、代码 Diff、测试结果与项目知识沉淀为可治理的工程资产，再为 CodeBuddy CLI 选择**最小但充分**的任务上下文。系统不仅记录“检索到了什么”，还追踪资产是否被筛选、注入、实际采用、测试验证并最终产生贡献。
+<p>
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white">
+  <img alt="Node.js" src="https://img.shields.io/badge/Node.js-22-339933?logo=nodedotjs&logoColor=white">
+  <img alt="MySQL" src="https://img.shields.io/badge/MySQL-8.0-4479A1?logo=mysql&logoColor=white">
+  <img alt="Redis" src="https://img.shields.io/badge/Redis-7-DC382D?logo=redis&logoColor=white">
+  <img alt="OpenTelemetry" src="https://img.shields.io/badge/OpenTelemetry-enabled-7B61FF?logo=opentelemetry&logoColor=white">
+  <img alt="Docker" src="https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white">
+  <img alt="License" src="https://img.shields.io/badge/License-MIT-16A34A">
+</p>
 
-本项目基于 [TencentDB Agent Memory](https://github.com/TencentCloud/TencentDB-Agent-Memory) 的元数据存储、资产治理、Gateway 与 MemoryProxy 能力扩展，源于腾讯犀牛鸟开源人才计划的工程实践。当前仓库是个人维护的实验版本，并非腾讯官方发行版。
+**将开发历史转化为可治理的工程资产，再以可追踪、可降级的方式向 CodeBuddy CLI 提供最小充分上下文。**
 
-## 为什么需要它
+[系统架构](./docs/production/ARCHITECTURE_CN.md) · [实现报告](./docs/production/IMPLEMENTATION_REPORT_CN.md) · [效果评测](./docs/topic4/FOUR_ARM_FROZEN50_EVAL_CN.md) · [题目四方案](./docs/topic4/README_CN.md) · [路线图](./ROADMAP_CN.md)
 
-AI Coding 面临的核心问题不是信息不足，而是**如何在正确的时间提供正确且足够少的信息**：
+</div>
 
-- 全量注入历史内容会增加 Token、时延和 Agent 干扰。
-- 仅做 RAG 无法证明检索结果被 Agent 实际采用。
-- 团队资产存在仓库、版本、权限和时效边界，不能跨项目误用。
-- 缓存、消息队列或观测系统故障时，不应阻断 Agent 的主任务。
+---
 
-因此，本项目把资产选择建模为一个正确率优先、Token 与时延受限的决策问题，并建立从资产来源到任务结果的可审计证据链。
+## 项目概览
+
+Coding Agent 失败往往不是因为信息不存在，而是因为正确证据埋在旧 Session 中，和过期或不兼容的知识混在一起，或者在错误时机以过高 Token 成本被塞进上下文。
+
+Coding Agent Team Memory 是位于 CodeBuddy CLI 外部的团队工程记忆与上下文控制平面。系统将历史开发 Session、工具轨迹、代码 Diff、测试结果和项目知识转化为带版本的工程资产，在 Token 与时延预算内仅选择兼容证据，并持续记录资产是否被召回、筛选、注入、实际采用、测试验证以及最终产生贡献。
+
+本项目基于 [TencentDB Agent Memory](https://github.com/TencentCloud/TencentDB-Agent-Memory) 的元数据存储、资产治理、Gateway 与 MemoryProxy 能力扩展。CodeBuddy 仍然负责执行开发任务，本系统不修改模型本身，而是在外部负责工程上下文的供给、治理与审计。
+
+> 本仓库源于腾讯犀牛鸟开源人才计划中的个人工程实践，是独立维护的实验版本，并非腾讯官方发行版。
+
+## 核心结果
+
+<table>
+  <tr>
+    <td align="center"><strong>68%</strong><br>Frozen50 完成率<br><sub>最小上下文策略</sub></td>
+    <td align="center"><strong>↓ 40.54%</strong><br>总 Token<br><sub>相较仓库全量上下文</sub></td>
+    <td align="center"><strong>8.8K QPS</strong><br>Redis 热路径<br><sub>10 万资产、50 并发</sub></td>
+    <td align="center"><strong>1,000 / 1,000</strong><br>成功故障回退<br><sub>强制关闭 Redis</sub></td>
+  </tr>
+</table>
+
+Coding 任务数据来自 50 个冻结的 SWE-bench Verified 任务，四组实验固定模型、代码快照与执行预算。服务性能数据来自确定性合成容量测试，不用于证明检索质量。
+
+## 为什么需要这个系统
+
+| 工程问题 | 系统方案 |
+| --- | --- |
+| 把全部历史塞进 Prompt 会造成上下文膨胀和 Agent 干扰 | Token 预算约束下的混合检索与最小上下文编排 |
+| 被检索的内容可能过期、越权或不兼容 | 租户、仓库、版本、时间与 Commit 谱系硬过滤 |
+| “检索到了”不能证明资产影响了任务结果 | 资产到决策、代码变更和结果的可审计证据链 |
+| 关键证据可能在读取代码或测试失败后才出现 | 基于运行时证据的事件驱动 JIT 检索 |
+| 缓存或消息链路故障不应阻断开发任务 | Fail-open 基座回退与有界降级 |
+| 团队资产持续新增、修订与失效 | 事务 Outbox、幂等 Worker、版本修订与缓存失效 |
 
 ## 系统架构
 
 ```mermaid
 flowchart LR
-    SRC["Session / Tool Trace / Diff / Test"] --> COMPILER["工程资产沉淀"]
-    COMPILER --> LEDGER["证据账本与版本治理"]
-    COMPILER --> OUTBOX["MySQL Projection + Outbox"]
-    OUTBOX --> STREAM["Redis Streams"]
-    STREAM --> WORKER["Idempotent Workers"]
+    subgraph Sources["工程证据"]
+        SESSION["开发 Session"]
+        TRACE["工具轨迹"]
+        DIFF["代码 Diff"]
+        TEST["测试与失败"]
+        DOC["代码与文档"]
+    end
 
-    CB["CodeBuddy CLI"] --> PROXY["MemoryProxy"]
-    PROXY --> CORE["Team Assets API"]
-    CORE --> CACHE{"Redis Cache"}
-    CACHE -->|"hit"| CONTEXT["最小充分上下文"]
-    CACHE -->|"miss / unavailable"| RETRIEVAL["Tenant Filter + Hybrid Retrieval + Rerank"]
-    LEDGER --> RETRIEVAL
-    RETRIEVAL --> CONTEXT
-    CONTEXT --> PROXY
+    subgraph Control["资产控制面"]
+        COMPILER["资产提炼与验证"]
+        LEDGER["证据账本与版本治理"]
+        OUTBOX["MySQL 投影与 Outbox"]
+        STREAM["Redis Streams"]
+        WORKER["幂等 Worker"]
+    end
 
-    PROXY -. "W3C Trace Context" .-> OBS["OpenTelemetry / Jaeger / Prometheus / Langfuse"]
+    subgraph Online["在线上下文数据面"]
+        PROXY["MemoryProxy"]
+        CORE["Team Assets API"]
+        CACHE{"Redis Read-through Cache"}
+        RETRIEVAL["租户过滤 + 混合检索 + 重排"]
+        CONTEXT["最小充分上下文"]
+    end
+
+    SESSION --> COMPILER
+    TRACE --> COMPILER
+    DIFF --> COMPILER
+    TEST --> COMPILER
+    DOC --> COMPILER
+    COMPILER --> LEDGER
+    COMPILER --> OUTBOX
+    OUTBOX --> STREAM --> WORKER
+    WORKER --> LEDGER
+
+    CODEBUDDY["CodeBuddy CLI"] --> PROXY --> CORE --> CACHE
+    CACHE -->|"命中"| CONTEXT
+    CACHE -->|"未命中或不可用"| RETRIEVAL
+    LEDGER --> RETRIEVAL --> CONTEXT --> PROXY
+
+    PROXY -. "W3C Trace Context" .-> OBS["OpenTelemetry + Jaeger + Prometheus + Langfuse"]
     CORE -.-> OBS
     STREAM -.-> OBS
     WORKER -.-> OBS
 ```
 
+架构划分为三个相互独立的职责面：
+
+1. **资产控制面：**把原始证据编译成可治理、可审查、带版本的工程资产。
+2. **在线数据面：**提供租户隔离的候选检索，并在预算内组织最小充分上下文。
+3. **效果评测面：**把资产与 Agent 决策、代码变更、测试、成本和最终结果关联。
+
+## 资产全生命周期
+
+```mermaid
+flowchart LR
+    SOURCE["来源证据"] --> CANDIDATE["候选资产"]
+    CANDIDATE --> REVIEW["验证与治理"]
+    REVIEW --> RECALLED["召回"]
+    RECALLED --> SELECTED["筛选"]
+    SELECTED --> INJECTED["注入"]
+    INJECTED --> USED["用于决策或修改"]
+    USED --> VALIDATED["测试或检查验证"]
+    VALIDATED --> CONTRIBUTED["贡献确认"]
+    VALIDATED --> FEEDBACK["修订、降权或纠错"]
+    FEEDBACK --> REVIEW
+```
+
+系统不会因为一项资产“被检索到”就宣称它“被使用”。资产必须关联到具体技术决策、代码修改、工具动作或验证步骤，才会进入采用状态。只有独立可验证结果或受控反事实比较能够证明正向作用时，系统才确认资产产生贡献。
+
 ## 核心能力
 
-### 1. 团队工程记忆
+### 可治理的团队工程记忆
 
-解析历史 Session、工具调用、代码 Diff、成功测试与失败尝试，生成包含问题症状、实施步骤、验证方法、风险边界和来源证据的工程资产。资产保存适用仓库、路径、版本、权限和验证状态，支持候选审核、修订、纠错与过期治理。
+- 从开发证据中提炼问题症状、实施步骤、失败尝试、验证方法、风险边界和原始引用。
+- 记录仓库、路径、版本、权限、适用范围、验证状态和修订谱系。
+- 支持候选审核、纠错、冲突检测、替代、过期和完整审计历史。
 
-### 2. 受约束上下文决策
+### 受约束上下文决策
 
-融合任务路由、BM25、向量召回、代码结构匹配与 LLM 重排，并在仓库、权限、时间和 Commit 祖先关系上执行硬过滤。通过置信度门控、严格弃权、去重和自适应 Token 预算，为 CodeBuddy CLI 输出最小充分上下文。
+- 融合任务路由、BM25、向量召回、代码结构匹配与语义重排。
+- 在排序前执行硬兼容过滤，避免资产跨租户、跨仓库或跨不兼容版本误用。
+- 通过置信度门控、严格弃权、去重与自适应 Token 预算替代固定 Top-k 全量返回。
 
-### 3. 运行时证据增强
+### 事件驱动运行时编排
 
-除任务开始前的上下文外，系统还能从代码读取、符号定位和测试报错中提取新证据，按任务阶段触发 JIT 检索。资产版本、阶段状态和内容指纹共同控制重复检索与重复注入。
+- 从代码读取、符号定位、测试报错和执行阶段构建运行时证据状态。
+- 仅在证据达到强度要求且发生实质变化时触发 JIT 检索。
+- 通过资产版本、阶段状态与内容指纹控制过期信息替换、重复检索和重复注入。
 
-### 4. 多租户与可靠异步链路
+### 多租户在线检索服务
 
-MySQL 提供 Team、Project、User 权限边界、在线检索投影与事务 Outbox。Redis 提供 read-through 缓存、Singleflight、分布式锁、TTL/LRU 与代际失效。Redis Streams Consumer Group 负责异步更新，并具备幂等消费、有限重试和 DLQ。
+- 在 MySQL 候选投影中执行 Team、Project、User 三级权限边界。
+- 使用 Redis Read-through Cache、Singleflight、分布式锁、TTL/LRU 与代际失效。
+- Redis 冷启动或不可用时保留有界的 MySQL 与基座检索路径。
 
-### 5. 可观测与可信归因
+### 可靠异步更新
 
-建立“召回 → 筛选 → 注入 → 采用 → 验证 → 贡献确认”的资产证据链。统一 Trace ID 跨越 Proxy、Core、HTTP、MySQL Outbox、Relay 与 Worker，并接入 OpenTelemetry、Jaeger、Prometheus 和 Langfuse。
+- 通过 MySQL 事务 Outbox 连接 Redis Streams Consumer Group。
+- 实现幂等消费、有限重试、Pending 恢复、死信处理和直接回退。
+- 在不阻塞 Agent 执行的情况下同步资产修订与在线索引。
 
-## 评测结果
+### 可信归因与全链路观测
 
-### Coding 任务效果
+- 记录从召回到贡献确认的完整生命周期，并把资产与代码修改、工具调用和测试结果关联。
+- 统一 W3C Trace Context 跨越 Proxy、Core、HTTP、MySQL Outbox、Relay 与 Worker。
+- 通过 OpenTelemetry、Jaeger 和 Prometheus 观测基础设施链路，并可选接入 Langfuse AI Trace。
 
-在固定的 50 个 SWE-bench Verified 任务上，四种策略使用相同模型、代码快照和执行预算，并由 SWE-bench Docker Harness 独立判定结果：
+## 效果评测
 
-| 策略 | 完成率 | 总 Token | 资产正文 Token | 平均工具调用 | P95 |
+### 评测协议
+
+- **任务集合：**50 个冻结的 SWE-bench Verified 任务。
+- **受控变量：**相同模型、仓库快照、独立工作区和执行预算。
+- **对照策略：**无资产、仓库全量、Top-20 候选全量、最小上下文。
+- **结果验证：**代码补丁由 SWE-bench Docker Harness 独立判定。
+- **指标拆分：**分别记录完成率、总 Token、资产正文 Token、工具调用、时延和基础设施异常。
+
+### Coding 任务结果
+
+| 策略 | 完成率 | 总 Token | 资产正文 Token | 平均工具调用 | P95 时延 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 无资产 | 56% | 35.07M | 0 | 27.74 | 501.6s |
 | 仓库全量 | 62% | 68.04M | 2.086M | 40.10 | 777.4s |
 | Top-20 候选全量 | 68% | 53.20M | 468.7K | 32.36 | 668.6s |
 | 最小上下文 | **68%** | **40.45M** | **7.4K** | **29.90** | **553.2s** |
 
-相较仓库全量，最小上下文在完成率提高 6 个百分点的同时，总 Token 降低 **40.54%**、资产正文 Token 降低 **99.64%**、P95 降低 **28.84%**、平均工具调用降低 **25.44%**。相较 Top-20 候选全量，最小上下文保持相同的 68% 完成率，总 Token 降低 **23.95%**。
+相较仓库全量上下文，最小上下文：
 
-> 这组单次配对实验能够证明“最小上下文以更低成本维持候选全量的总体效果”，但不足以把相对无资产的完成率差异全部归因于资产内容。详细统计边界见 [Frozen50 评测报告](./docs/topic4/FOUR_ARM_FROZEN50_EVAL_CN.md)。
+- **多完成 3 个任务**；
+- 总 Token 降低 **40.54%**；
+- 资产正文 Token 降低 **99.64%**；
+- P95 时延降低 **28.84%**；
+- 平均工具调用降低 **25.44%**。
 
-### 服务容量与降级
+相较 Top-20 候选全量，最小上下文保持相同的 **68%** 完成率，总 Token 进一步降低 **23.95%**。
 
-以下数据来自固定种子的合成资产，只用于验证容量、延迟和故障回退，不用于证明检索质量：
+> 这组配对实验能够证明最小上下文相较宽泛上下文策略具有明显效率优势，但不足以把相对无资产的全部完成率差异归因于资产正文。统计方法与归因边界记录在 [Frozen50 评测报告](./docs/topic4/FOUR_ARM_FROZEN50_EVAL_CN.md) 中。
+
+### 服务容量与故障回退
+
+以下合成资产仅用于确定性的容量和故障路径测试：
 
 | 场景 | 结果 |
 | --- | --- |
-| Redis 热检索，100k 资产、50 并发 | 8.8K QPS，P95 2.08ms，缓存命中率 97.61% |
-| MySQL 候选投影，100k 资产、50 并发 | 143 QPS，P95 465.94ms，0 错误 |
-| Redis Cache 强制不可用 | 1,000/1,000 请求成功回退，0 错误 |
-| 四服务 Trace | Proxy、Core、Relay、Worker 共用同一 Trace ID，Jaeger 查回 8 个 Span |
+| Redis 热路径，10 万资产、50 并发 | **8.8K QPS**，P95 **2.08ms**，记录命中率 **97.61%** |
+| MySQL 候选投影，10 万资产、50 并发 | **143 QPS**，P95 **465.94ms**，0 错误 |
+| 强制关闭 Redis Cache | **1,000/1,000** 请求全部成功回退 |
+| 四服务分布式 Trace | Proxy、Core、Relay、Worker 共用一个 Trace ID，Jaeger 查回 **8 个 Span** |
 
-原始结构化结果位于 [`benchmarks/production/results`](./benchmarks/production/results)。
+原始结构化结果保存在 [`benchmarks/production/results`](./benchmarks/production/results) 中。
 
 ## 快速开始
 
-### 1. 启动生产化基础组件
+### 环境要求
+
+- 支持 Docker Compose 的 Docker Desktop
+- 源码测试建议使用 Node.js 22+
+- 启动完整本地观测栈建议为 Docker 分配约 8 GB 内存
+
+### 启动平台
 
 ```bash
 cp deploy/production/.env.example deploy/production/.env
@@ -108,49 +234,69 @@ docker compose \
   up -d --build
 ```
 
-默认入口：
+默认服务入口：
 
-- MemoryProxy: <http://127.0.0.1:18096>
-- MemoryCore: <http://127.0.0.1:18420>
-- Jaeger: <http://127.0.0.1:16686>
-- Prometheus: <http://127.0.0.1:19090>
+| 服务 | 地址 | 用途 |
+| --- | --- | --- |
+| MemoryProxy | <http://127.0.0.1:18096> | 面向 CodeBuddy 的上下文注入网关 |
+| MemoryCore | <http://127.0.0.1:18420> | 团队资产与检索 API |
+| Jaeger | <http://127.0.0.1:16686> | 分布式 Trace 查询 |
+| Prometheus | <http://127.0.0.1:19090> | 指标与告警查询 |
 
-Langfuse 为可选观测后端，单独启动方式见 [`deploy/production/langfuse/README.md`](./deploy/production/langfuse/README.md)。
+Langfuse 与核心平台解耦，可按需启动，详见 [Langfuse 部署指南](./deploy/production/langfuse/README.md)。
 
-### 2. 运行核心测试
+### 运行验证
 
 ```bash
 cd MemoryCore
 npm install
 npm test
 npm run build:plugin
-```
-
-### 3. 运行生产链路验证
-
-```bash
-cd MemoryCore
 npm run team-assets:integration-smoke
 npm run team-assets:observability-smoke
 npm run team-assets:four-service-trace-smoke
 ```
 
-更多部署、压测和故障验证命令见：
+## 代码目录
 
-- [生产化架构](./docs/production/ARCHITECTURE_CN.md)
-- [实现与验证报告](./docs/production/IMPLEMENTATION_REPORT_CN.md)
-- [容量测试协议](./benchmarks/production/README.md)
-- [题目四完整方案](./docs/topic4/README_CN.md)
+| 目录 | 职责 |
+| --- | --- |
+| [`MemoryCore/src/team-assets`](./MemoryCore/src/team-assets) | 资产模型、检索、排序、归因与 API |
+| [`MemoryCore/src/team-assets/production`](./MemoryCore/src/team-assets/production) | MySQL、Redis、Streams、租户投影、回退与遥测 |
+| [`MemoryProxy/src/team-assets`](./MemoryProxy/src/team-assets) | 面向 CodeBuddy 的资产桥接与注入集成 |
+| [`deploy/production`](./deploy/production) | Docker Compose、观测栈、Langfuse 与 Kubernetes Base |
+| [`benchmarks/topic4`](./benchmarks/topic4) | Coding 任务上下文策略评测 |
+| [`benchmarks/production`](./benchmarks/production) | 容量、降级和可靠性测试 |
+| [`docs/production`](./docs/production) | 生产化架构与实现证据 |
+| [`docs/topic4`](./docs/topic4) | Context 工程方案与评测协议 |
 
-## 实现边界
+## 设计原则
+
+1. **先保证正确，再压缩上下文：**只有任务结果不退化，Token 优化才有意义。
+2. **先判断兼容，再计算相似：**权限与版本有效性是硬约束，不是排序加分项。
+3. **宁可弃权，不注入噪声：**没有可靠资产时返回空结果优于错误上下文。
+4. **记忆故障不阻断主任务：**可选基础设施异常时必须回退到安全基座路径。
+5. **先有证据，再声明效果：**召回、采用、验证和贡献是相互独立的审计状态。
+
+## 当前实现边界
 
 - 已完成本地 Docker Compose 下的 MySQL、Redis、Redis Streams、四服务 Trace 与故障回退验证。
-- Kubernetes Base 已提供 HPA、PDB 和健康检查配置，但尚未在真实集群完成恢复时间与可用性实验。
-- 100k 资产为合成容量数据，不能替代真实团队资产的效果评测。
-- 当前结果来自公开数据协议，不代表腾讯内部 Benchmark 或生产流量结论。
+- Kubernetes 清单已包含 HPA、PDB、探针和资源限制，但尚未在真实集群测量恢复时间和服务可用性。
+- 10 万资产为确定性合成容量数据，不能替代真实团队资产效果评测。
+- Coding 任务结果来自公开可复现协议，不代表腾讯内部 Benchmark 或生产流量结论。
+- 模型自动生成的候选资产只有在来源和验证状态满足治理策略后，才能成为团队权威资产。
 
-## 上游与许可证
+## 详细文档
 
-本项目基于 [TencentDB Agent Memory](https://github.com/TencentCloud/TencentDB-Agent-Memory) 开发，保留原项目提交历史与 MIT License。个人扩展主要集中在团队工程资产、上下文决策、CodeBuddy 接入、多租户检索、可靠异步更新、可观测与评测链路。
+- [生产化架构设计](./docs/production/ARCHITECTURE_CN.md)
+- [实现与验证报告](./docs/production/IMPLEMENTATION_REPORT_CN.md)
+- [生产容量测试协议](./benchmarks/production/README.md)
+- [题目四完整方案](./docs/topic4/README_CN.md)
+- [Frozen50 四策略评测](./docs/topic4/FOUR_ARM_FROZEN50_EVAL_CN.md)
+- [项目路线图](./ROADMAP_CN.md)
 
-本仓库为个人维护的开源实践版本，不代表 TencentDB Agent Memory 官方路线或腾讯官方发布。
+## 上游项目与许可证
+
+本仓库基于 [TencentDB Agent Memory](https://github.com/TencentCloud/TencentDB-Agent-Memory) 开发，并保留原项目提交历史与 MIT License。个人扩展主要集中在 Coding Agent 工程资产、受约束上下文决策、CodeBuddy 接入、多租户检索、可靠异步更新、可观测与可复现评测。
+
+本仓库是个人维护的开源实践版本，不代表 TencentDB Agent Memory 官方路线或腾讯官方发布。
