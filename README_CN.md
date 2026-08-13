@@ -2,7 +2,7 @@
 
 > 面向 Coding Agent 的团队工程记忆与上下文平台
 
-[English](./README.md) | [架构设计](./docs/production/ARCHITECTURE_CN.md) | [实现与验证报告](./docs/production/IMPLEMENTATION_REPORT_CN.md) | [竞赛方案](./docs/topic4/README_CN.md)
+[English](./README.md) | [架构设计](./docs/production/ARCHITECTURE_CN.md) | [实现与验证报告](./docs/production/IMPLEMENTATION_REPORT_CN.md) | [竞赛方案](./docs/topic4/README_CN.md) | [上游路线图](./ROADMAP_CN.md)
 
 Coding Agent Team Memory 将历史开发 Session、工具轨迹、代码 Diff、测试结果与项目知识沉淀为可治理的工程资产，再为 CodeBuddy CLI 选择**最小但充分**的任务上下文。系统不仅记录“检索到了什么”，还追踪资产是否被筛选、注入、实际采用、测试验证并最终产生贡献。
 

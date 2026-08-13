@@ -2,7 +2,7 @@
 
 > A team engineering-memory and context platform for coding agents
 
-[简体中文](./README_CN.md) | [Architecture](./docs/production/ARCHITECTURE_CN.md) | [Implementation report](./docs/production/IMPLEMENTATION_REPORT_CN.md) | [Topic 4 design](./docs/topic4/README_CN.md)
+[简体中文](./README_CN.md) | [Architecture](./docs/production/ARCHITECTURE_CN.md) | [Implementation report](./docs/production/IMPLEMENTATION_REPORT_CN.md) | [Topic 4 design](./docs/topic4/README_CN.md) | [Upstream roadmap](./ROADMAP.md)
 
 Coding Agent Team Memory turns historical development sessions, tool traces, code diffs, test outcomes, and project knowledge into governed engineering assets. It then supplies CodeBuddy CLI with the **smallest sufficient context** for a task and records whether each asset was recalled, selected, injected, used, validated, and shown to contribute.
 
@@ -17,7 +17,6 @@ flowchart LR
     COMPILER --> OUTBOX["MySQL Projection + Outbox"]
     OUTBOX --> STREAM["Redis Streams"]
     STREAM --> WORKER["Idempotent Workers"]
-
     CB["CodeBuddy CLI"] --> PROXY["MemoryProxy"]
     PROXY --> CORE["Team Assets API"]
     CORE --> CACHE{"Redis Cache"}
