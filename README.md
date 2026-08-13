@@ -65,15 +65,11 @@ The coding-task numbers come from 50 frozen SWE-bench Verified tasks evaluated w
 
 ## How It Works
 
-```mermaid
-flowchart LR
-    A["Capture<br/>Sessions · Diffs · Tests"] --> B["Compile<br/>Governed Assets"]
-    B --> C["Retrieve<br/>Compatible Evidence"]
-    C --> D["Assemble<br/>Within Token Budget"]
-    D --> E["Inject<br/>CodeBuddy Context"]
-    E --> F["Validate<br/>Tests · Cost · Outcome"]
-    F -. "feedback" .-> B
-```
+<div align="center">
+  <img src="./assets/images/team-memory-flow.gif" alt="Animated flow from engineering evidence to verified CodeBuddy outcomes" width="100%">
+  <br>
+  <sub>Animated request path: evidence moves forward into minimal context; test outcomes flow back into asset revision.</sub>
+</div>
 
 <table>
   <tr>
@@ -166,6 +162,95 @@ flowchart LR
 ```
 
 An asset is not reported as "used" merely because it was retrieved. It must be linked to a concrete decision, code change, tool action, or validation step. Positive contribution requires an independently verifiable outcome or a controlled counterfactual comparison.
+
+## One Request, Step by Step
+
+Assume CodeBuddy receives a bug report containing a failing test, a repository snapshot, and a suspected path:
+
+1. **Task envelope:** MemoryProxy extracts the user query and attaches tenant, project, repository, branch, version, paths, token budget, and task ID.
+2. **Authorization and compatibility:** MemoryCore rejects assets outside the Team/Project/User boundary or incompatible with the repository snapshot and source time.
+3. **Three-pool recall:** the retriever searches current-project assets, approved shared assets, and cross-project abstractions with BM25 and optional embeddings.
+4. **Ranking and abstention:** lexical, semantic, path, code-graph, symptom, trust, freshness, and historical-effect features are combined; weak candidates are rejected rather than injected.
+5. **Budgeted assembly:** the adaptive policy chooses a tier, token budget, and maximum asset count. The context builder keeps only evidence-aligned action deltas and source references.
+6. **CodeBuddy injection:** MemoryProxy appends the package to the stable task-context slot and emits `injected` lifecycle events for the selected asset revisions.
+7. **Runtime refinement:** code reads, symbol discovery, or new test failures may trigger a bounded JIT lookup when the evidence fingerprint materially changes.
+8. **Outcome feedback:** tool actions, code changes, and tests are linked back to asset IDs. Validated results update attribution and can create a revision candidate, never an unreviewed authoritative asset.
+
+## What an Asset Contains
+
+The asset registry separates a concise claim from its evidence and runtime playbook:
+
+```json
+{
+  "kind": "failure_pattern",
+  "title": "Invalidate session cache after auth-state updates",
+  "claim": "Authentication state changes must invalidate derived session cache entries.",
+  "applicability": {
+    "scopeLevel": "project",
+    "repositories": ["example/auth-service"],
+    "paths": ["src/auth", "src/session"],
+    "versions": ["v2.x"],
+    "risks": ["Do not reuse across incompatible cache backends"]
+  },
+  "playbook": {
+    "symptoms": ["stale authorization after credential refresh"],
+    "steps": ["update state", "invalidate cache", "re-read session"],
+    "tests": ["session cache invalidation regression test"],
+    "avoid": ["global cache flush"]
+  },
+  "sourceEventIds": ["session-17:event-42"],
+  "evidenceState": "test_validated"
+}
+```
+
+The exact schema also supports historical accepted-change evidence, mechanism signatures, regression intersections, permissions, source lineage, and revision metadata. The example above is illustrative; evaluation assets keep their original source references.
+
+## Retrieval and Decision Pipeline
+
+| Stage | Input | Decision | Observable output |
+| --- | --- | --- | --- |
+| Task routing | Query, paths, symbols, errors, task type | Select relevant asset pools and feature weights | Parsed task signals |
+| Hard gate | Tenant, repository, version, commit, source time | Reject unauthorized or incompatible assets | Rejection reasons |
+| Hybrid recall | BM25, embeddings, code graph | Build a broad but bounded candidate set | Pool rank and RRF score |
+| Semantic ranking | Candidate summaries and task signals | Rank relevance without claiming usefulness | Ranker score and usage |
+| Actionability judgment | Novel evidence and proposed action change | Select, abstain, or reject | Confidence, utility type, reason |
+| Context assembly | Selected revisions and token budget | Compress to evidence-aligned action deltas | Markdown package and token estimate |
+
+The online path records a `selectionFunnel` from recalled candidates through every gate. This makes low recall, aggressive filtering, reranker errors, and budget pressure distinguishable instead of collapsing them into one final top-k.
+
+## Runtime JIT Retrieval
+
+Initial task text is often insufficient. The runtime gate therefore watches evidence produced by the agent itself:
+
+```mermaid
+stateDiagram-v2
+    [*] --> InitialContext
+    InitialContext --> Exploring: code or symbol read
+    Exploring --> Diagnosing: stable error signature
+    Diagnosing --> JITLookup: evidence strong + fingerprint changed
+    JITLookup --> ContextUpdated: compatible non-duplicate asset found
+    JITLookup --> Diagnosing: abstain or no new evidence
+    ContextUpdated --> Validating: patch or test execution
+    Validating --> Diagnosing: new failure mechanism
+    Validating --> [*]: tests complete
+```
+
+The gate limits lookup count, requires stage-specific evidence strength, and fingerprints evidence plus injected asset revisions. Repeated error text therefore does not create repeated retrieval or duplicate context growth.
+
+## Failure and Degradation Semantics
+
+| Failure | Behavior | Why it is safe |
+| --- | --- | --- |
+| Embedding provider unavailable | Continue with BM25 in every retrieval pool | Semantic retrieval is optional, lexical evidence remains available |
+| Semantic reranker unavailable | Minimal strategy abstains from uncertain injection | Wrong context is riskier than no extra context |
+| Redis cache unavailable | Fall back to bounded MySQL/base retrieval | Cache is an accelerator, not the source of truth |
+| Redis Streams publish fails | Relay invokes direct fallback and records the outcome | Asset update remains observable and recoverable |
+| Worker processing fails | Bounded retry, pending recovery, then DLQ | Poison events do not block the consumer group |
+| Memory service unavailable | CodeBuddy continues without optional team context | The coding task remains the primary availability boundary |
+
+## Observability Model
+
+One trace ID connects `MemoryProxy → MemoryCore → MySQL/Redis → Outbox Relay → Worker`. Spans and metrics record tenant-safe identifiers, cache status, candidate counts, selected assets, token estimates, policy tier, fallback path, queue outcome, and latency. Jaeger answers *where time was spent*, Prometheus answers *whether the service is healthy*, and optional Langfuse traces the AI-specific ranking and context decisions.
 
 ## Core Capabilities
 
@@ -289,6 +374,53 @@ npm run team-assets:integration-smoke
 npm run team-assets:observability-smoke
 npm run team-assets:four-service-trace-smoke
 ```
+
+### Inspect a generated context package
+
+The CodeBuddy-facing bridge calls `POST /v3/meta/team-assets/context`. A package contains the selected asset revisions, rejected candidates and reasons, adaptive-policy decision, selection funnel, cache status, token estimate, and the final Markdown injected into the task-context slot.
+
+```json
+{
+  "taskId": "task-123",
+  "tokenBudget": 1200,
+  "estimatedTokens": 486,
+  "recalled": 31,
+  "selected": [
+    {
+      "assetId": "asset-auth-cache",
+      "revision": 3,
+      "kind": "failure_pattern",
+      "evidenceState": "test_validated",
+      "estimatedTokens": 214
+    }
+  ],
+  "policyDecision": {
+    "tier": "medium",
+    "maxAssets": 3,
+    "confidence": 0.86
+  },
+  "cache": { "status": "hit" }
+}
+```
+
+### Reproduce serving benchmarks
+
+```bash
+cd MemoryCore
+npm run team-assets:integration-smoke
+npm run team-assets:observability-smoke
+npm run team-assets:four-service-trace-smoke
+```
+
+Detailed capacity and fault-injection commands are documented in [`benchmarks/production/README.md`](./benchmarks/production/README.md); committed JSON reports allow the published numbers to be audited without rerunning the full suite.
+
+### Regenerate README animation
+
+```bash
+python3 scripts/docs/generate-readme-flow.py
+```
+
+The generator uses Pillow and writes deterministic English and Chinese GIF assets. No browser-side JavaScript is required, so the animation renders directly on GitHub.
 
 ## Repository Map
 
